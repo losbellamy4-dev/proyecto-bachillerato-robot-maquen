@@ -367,7 +367,17 @@ body.app-in .reveal { opacity: 1; transform: none; }
 @keyframes breathe { from { opacity: .35; transform: scale(.9); } to { opacity: 1; transform: scale(1.05); } }
 @keyframes halo { 0% { opacity: .7; transform: scale(.6); } 70%, 100% { opacity: 0; transform: scale(1.5); } }
 
-@media (max-width: 350px) { .brand-text b small { display: none; } }
+@media (max-width: 430px) { .brand-text b small { display: none; } }
+@media (max-width: 370px) {
+  .topbar .icon-btn { width: 34px; height: 34px; border-radius: 11px; }
+  .topbar { gap: 6px; }
+  .brand { gap: 8px; }
+  .brand .brand-mark { width: 38px; height: 38px; border-radius: 12px; }
+  .brand .brand-mark svg { width: 24px; }
+  .brand-text { overflow: hidden; }
+  .status { max-width: 100%; }
+  .status span:last-child { overflow: hidden; text-overflow: ellipsis; }
+}
 
 .icon-btn {
   width: 38px; height: 38px; flex: none; display: grid; place-items: center;
@@ -375,6 +385,7 @@ body.app-in .reveal { opacity: 1; transform: none; }
   transition: transform .2s var(--ease), color .2s, background-color .2s;
 }
 .icon-btn:active { transform: scale(.92); }
+.icon-btn.auto-entry { color: rgb(var(--a)); background: rgb(var(--a) / .1); border-color: rgb(var(--a) / .3); }
 .icon-btn:hover { color: var(--text); }
 
 /* ---------- Aviso de compatibilidad ---------- */
@@ -707,6 +718,128 @@ body.app-in .reveal { opacity: 1; transform: none; }
 .help-actions .help-close { grid-column: 1 / -1; }
 
 /* =====================================================================
+   9b. AUTOPILOTO (sensores, modos automáticos, mapa y voz)
+   Pantalla completa encima del mando; el mando sigue funcionando debajo.
+   ===================================================================== */
+.auto {
+  position: fixed; inset: 0; z-index: 50; overflow-y: auto; overscroll-behavior: contain;
+  background: radial-gradient(120% 70% at 50% -10%, var(--bg-2), var(--bg) 62%) fixed;
+  opacity: 0; transform: translateY(18px);
+  transition: opacity .35s var(--ease), transform .5s var(--ease);
+}
+.auto.on { opacity: 1; transform: none; }
+.auto-in {
+  max-width: 1100px; margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 12px;
+}
+.auto-top { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; }
+.auto-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.auto-title b { font-size: 16px; font-weight: 750; letter-spacing: -.2px; }
+.auto-title small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.auto-hz { font: 600 11px var(--mono); color: var(--muted); padding: 4px 9px; border-radius: 99px; background: var(--faint); border: 1px solid var(--line); white-space: nowrap; }
+.auto-hz[data-live="1"] { color: rgb(var(--ok)); background: rgb(var(--ok) / .1); border-color: rgb(var(--ok) / .28); }
+
+.modes { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px; }
+.modes::-webkit-scrollbar { display: none; }
+.modes button {
+  flex: none; display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px;
+  border-radius: 99px; border: 1px solid var(--line); background: var(--glass); color: var(--muted);
+  font-size: 13.5px; font-weight: 650; transition: background-color .25s, color .25s, box-shadow .25s, transform .2s var(--ease);
+}
+.modes button:active { transform: scale(.96); }
+.modes button svg { width: 17px; height: 17px; }
+.modes button.on { color: var(--on-a); background: rgb(var(--a)); border-color: transparent; box-shadow: 0 8px 22px -10px rgb(var(--a) / calc(.9 * var(--glow-k))); }
+.modes button.wait { animation: breathe .8s var(--ease-io) infinite alternate; }
+.mode-hint { margin: -2px 2px 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+
+.auto-grid { display: grid; gap: 12px; }
+@media (min-width: 880px) { .auto-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; } }
+.map-card { padding: 8px; }
+.map-wrap { position: relative; aspect-ratio: 1; border-radius: 18px; overflow: hidden; background: var(--faint); touch-action: none; }
+#mapCv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+#mapCv:active { cursor: grabbing; }
+.map-tools { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.map-tools .icon-btn { width: 36px; height: 36px; border-radius: 11px; background: var(--glass-strong); color: var(--text); }
+.map-tools .icon-btn[aria-pressed="true"] { color: rgb(var(--a)); border-color: rgb(var(--a) / .45); }
+.map-empty { position: absolute; inset: auto 12px 12px; padding: 8px 12px; border-radius: 12px; font-size: 12px; line-height: 1.4; color: var(--muted); background: var(--glass-strong); border: 1px solid var(--line); text-align: center; pointer-events: none; }
+.map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 9px 6px 3px; font-size: 11.5px; color: var(--muted); }
+.map-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.map-legend .lg-wall { background: rgb(255 122 89); }
+.map-legend .lg-free { background: rgb(var(--a) / .35); }
+.map-legend .lg-path { background: rgb(var(--a)); height: 3px; border-radius: 2px; vertical-align: 2px; }
+.map-legend .lg-scale { margin-left: auto; font-family: var(--mono); }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { padding: 12px 13px; border-radius: 18px; min-width: 0; }
+.tile.wide { grid-column: 1 / -1; }
+.tile h4 { margin: 0 0 7px; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.tile .big { font-size: 26px; font-weight: 750; line-height: 1; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
+.tile .big small { font-size: 13px; color: var(--muted); font-weight: 600; margin-left: 3px; letter-spacing: 0; }
+.tile .sub { margin-top: 5px; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
+.meter { height: 6px; border-radius: 99px; background: var(--faint-2); overflow: hidden; margin-top: 9px; }
+.meter i { display: block; height: 100%; width: 0; border-radius: inherit; background: rgb(var(--a)); transition: width .25s var(--ease), background-color .25s; }
+.meter[data-level="warn"] i { background: rgb(var(--warn)); }
+.meter[data-level="danger"] i { background: rgb(var(--danger)); }
+.dist-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.dist-row .sub { margin: 0; text-align: right; }
+.dial-row { display: flex; align-items: center; gap: 10px; }
+.dial { width: 52px; height: 52px; flex: none; }
+.dial circle { fill: none; stroke: var(--line); stroke-width: 2; }
+.dial .needle { transition: transform .3s var(--ease); transform-origin: 26px 26px; }
+.dial text { font: 700 8px var(--font); fill: var(--muted); }
+.duo { display: flex; gap: 8px; align-items: center; }
+.ldot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); background: var(--faint); transition: background-color .2s, border-color .2s; }
+.ldot[data-on="1"] { background: var(--text); border-color: var(--text); }
+.mbar { position: relative; width: 14px; height: 44px; border-radius: 7px; background: var(--faint-2); overflow: hidden; }
+.mbar::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); }
+.mbar i { position: absolute; left: 0; right: 0; bottom: 50%; height: 0; background: rgb(var(--a)); transition: height .2s var(--ease), bottom .2s var(--ease); }
+.mbar i[data-neg="1"] { background: rgb(var(--warn)); }
+.level { position: relative; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+.level::before, .level::after { content: ""; position: absolute; background: var(--line); }
+.level::before { left: 50%; top: 4px; bottom: 4px; width: 1px; }
+.level::after { top: 50%; left: 4px; right: 4px; height: 1px; }
+.level i { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: rgb(var(--a)); transition: transform .25s var(--ease); }
+
+.auto-opts { padding: 12px 14px; display: grid; gap: 12px; }
+.opt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.opt-row > div { min-width: 0; }
+.opt-row b { display: block; font-size: 14px; }
+.opt-row small { display: block; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.opt-row + .opt-row { border-top: 1px solid var(--line); padding-top: 12px; }
+.btn-s { height: 36px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--faint); font-size: 13px; font-weight: 650; white-space: nowrap; flex: none; }
+.voice { display: flex; align-items: center; gap: 12px; }
+.voice-btn { width: 52px; height: 52px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--faint); display: grid; place-items: center; position: relative; }
+.voice-btn svg { width: 24px; height: 24px; }
+.voice-btn[aria-pressed="true"] { color: var(--on-a); background: rgb(var(--danger)); border-color: transparent; }
+.voice-btn[aria-pressed="true"]::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid rgb(var(--danger)); animation: halo 1.6s var(--ease) infinite; }
+.voice-text { min-width: 0; }
+.voice-text b { display: block; font-size: 14px; }
+.voice-text small { display: block; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.voice-heard { font-family: var(--mono); color: var(--text) !important; }
+.log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.log li { display: flex; gap: 8px; }
+.log time { font-family: var(--mono); opacity: .7; flex: none; }
+
+.auto-bar {
+  position: fixed; z-index: 51; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(calc(100% - 24px), 520px); display: flex; align-items: center; gap: 6px; padding: 7px;
+  border-radius: 22px; background: var(--glass-strong);
+}
+.auto-bar .apad { width: 46px; height: 46px; flex: none; border-radius: 14px; border: 1px solid var(--line); background: var(--faint); display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+.auto-bar .apad.is-pressed { color: var(--on-a); background: rgb(var(--a)); border-color: transparent; }
+.auto-bar .apad svg { width: 22px; height: 22px; stroke-width: 2.6; }
+.auto-stop { flex: 1; min-width: 0; height: 46px; border-radius: 14px; border: 0; color: #fff; font-weight: 800; letter-spacing: .06em; display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: linear-gradient(180deg, rgb(var(--danger)), rgb(var(--danger) / .82)); box-shadow: 0 10px 24px -12px rgb(var(--danger)); }
+.auto-stop:active { transform: scale(.97); }
+.auto-bar .voice-btn { width: 46px; height: 46px; }
+@media (max-width: 370px) {
+  .auto-bar { gap: 4px; padding: 6px; }
+  .auto-bar .apad, .auto-bar .voice-btn { width: 40px; height: 40px; }
+  .auto-stop span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .auto { transition: opacity .2s; transform: none; } }
+
+/* =====================================================================
    8. GUÍA PASO A PASO (foco sobre la interfaz real)
    ===================================================================== */
 .tour { position: fixed; inset: 0; z-index: 75; touch-action: none; }
@@ -773,6 +906,17 @@ body.app-in .reveal { opacity: 1; transform: none; }
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-radar" viewBox="0 0 24 24"><path d="M19.07 4.93A10 10 0 1 0 22 12"/><path d="M16.24 7.76A6 6 0 1 0 18 12"/><path d="M12 12 19 5"/><circle cx="12" cy="12" r="1.5"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/><path d="m10 9 5 3-5 3z"/></symbol>
+    <symbol id="i-lane" viewBox="0 0 24 24"><path d="M5 21 9 3M19 21 15 3M12 6v2M12 11v2M12 16v2"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M3.3 17a10 10 0 1 1 17.4 0"/><path d="m12 14 4-5"/><circle cx="12" cy="14" r="1.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
@@ -903,6 +1047,7 @@ body.app-in .reveal { opacity: 1; transform: none; }
         </div>
       </div>
     </div>
+    <button class="icon-btn auto-entry" id="autoBtn" aria-label="Autopiloto: sensores, mapa y voz"><svg class="ic"><use href="#i-radar"/></svg></button>
     <button class="icon-btn" id="helpBtn" aria-label="Ayuda: ¿no conecta?"><svg class="ic"><use href="#i-help"/></svg></button>
     <button class="icon-btn" id="settingsBtn" aria-label="Ajustes"><svg class="ic"><use href="#i-sliders"/></svg></button>
   </header>
@@ -971,6 +1116,112 @@ body.app-in .reveal { opacity: 1; transform: none; }
     <span>Recibido</span><code id="lastRx" data-state="idle">—</code>
   </footer>
 </main>
+
+<!-- Autopiloto: sensores en directo, modos automáticos, mapa y órdenes de voz -->
+<section class="auto" id="auto" hidden aria-label="Autopiloto">
+  <div class="auto-in">
+    <header class="auto-top card">
+      <button class="icon-btn" id="autoBack" aria-label="Volver al mando"><svg class="ic"><use href="#i-left"/></svg></button>
+      <div class="auto-title"><b>Autopiloto</b><small id="autoSub">Conecta el coche para ver sus sensores</small></div>
+      <span class="auto-hz" id="autoHz">sin datos</span>
+    </header>
+
+    <nav class="modes" id="modes" aria-label="Modo de conducción">
+      <button data-mode="manual" class="on"><svg class="ic"><use href="#i-hand"/></svg>Manual</button>
+      <button data-mode="explorar"><svg class="ic"><use href="#i-auto"/></svg>Piloto automático</button>
+      <button data-mode="carril"><svg class="ic"><use href="#i-lane"/></svg>Seguir línea</button>
+      <button data-mode="crucero"><svg class="ic"><use href="#i-gauge"/></svg>Crucero</button>
+      <button data-mode="radar"><svg class="ic"><use href="#i-radar"/></svg>Radar 360°</button>
+    </nav>
+    <p class="mode-hint" id="modeHint"></p>
+
+    <div class="auto-grid">
+      <section class="card map-card">
+        <div class="map-wrap">
+          <canvas id="mapCv" aria-label="Mapa de lo que ha visto el coche"></canvas>
+          <div class="map-tools">
+            <button class="icon-btn" id="mapIn" aria-label="Acercar"><svg class="ic"><use href="#i-plus"/></svg></button>
+            <button class="icon-btn" id="mapOut" aria-label="Alejar"><svg class="ic"><use href="#i-minus"/></svg></button>
+            <button class="icon-btn" id="mapFollow" aria-label="Seguir al coche" aria-pressed="true"><svg class="ic"><use href="#i-target"/></svg></button>
+            <button class="icon-btn" id="mapSave" aria-label="Guardar imagen del mapa"><svg class="ic"><use href="#i-download"/></svg></button>
+            <button class="icon-btn" id="mapClear" aria-label="Borrar el mapa"><svg class="ic"><use href="#i-trash"/></svg></button>
+          </div>
+          <p class="map-empty" id="mapEmpty">Mueve el coche o usa el Radar 360° y aquí aparecerá lo que ve.</p>
+        </div>
+        <div class="map-legend"><span><i class="lg-wall"></i>Obstáculo</span><span><i class="lg-free"></i>Libre</span><span><i class="lg-path"></i>Recorrido</span><span class="lg-scale">cuadros de 50 cm</span></div>
+      </section>
+
+      <section class="tiles" aria-label="Sensores">
+        <div class="tile card wide">
+          <h4>Distancia delante · ultrasonidos</h4>
+          <div class="dist-row"><div class="big" id="tDist">—<small>cm</small></div><p class="sub" id="tDistSub">mediana de 3 medidas</p></div>
+          <div class="meter" id="tDistBar"><i></i></div>
+        </div>
+        <div class="tile card">
+          <h4>Giro · brújula</h4>
+          <div class="dial-row">
+            <svg class="dial" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><g class="needle" id="tNeedle"><path d="M26 9 L30 26 L26 23 L22 26 Z" fill="rgb(255 122 89)"/><path d="M26 43 L30 26 L26 29 L22 26 Z" fill="currentColor" opacity=".35"/></g></svg>
+            <div><div class="big" id="tHead">—<small>°</small></div><p class="sub" id="tHeadSub">—</p></div>
+          </div>
+        </div>
+        <div class="tile card">
+          <h4>Velocidad estimada</h4>
+          <div class="big" id="tSpeed">0<small>cm/s</small></div>
+          <p class="sub" id="tOdo">Recorrido: 0,0 m</p>
+        </div>
+        <div class="tile card">
+          <h4>Línea · sensores de abajo</h4>
+          <div class="duo"><span class="ldot" id="tLineL"></span><span class="ldot" id="tLineR"></span><p class="sub" id="tLineSub" style="margin:0">—</p></div>
+        </div>
+        <div class="tile card">
+          <h4>Motores</h4>
+          <div class="duo"><span class="mbar"><i id="tMotL"></i></span><span class="mbar"><i id="tMotR"></i></span><p class="sub" id="tMotSub" style="margin:0">parados</p></div>
+        </div>
+        <div class="tile card">
+          <h4>Inclinación</h4>
+          <div class="duo"><span class="level"><i id="tLevel"></i></span><p class="sub" id="tTilt" style="margin:0">—</p></div>
+        </div>
+        <div class="tile card">
+          <h4>Luz · sonido · temperatura</h4>
+          <p class="sub" id="tEnv" style="margin-top:0">—</p>
+          <div class="meter" id="tLightBar"><i></i></div>
+          <div class="meter" id="tSoundBar"><i></i></div>
+        </div>
+        <div class="tile card wide">
+          <h4>Lo que ha aprendido sola (calibración automática)</h4>
+          <p class="sub" id="tLearn" style="margin-top:0">—</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="card auto-opts">
+      <div class="voice">
+        <button class="voice-btn" id="voiceBtn" aria-pressed="false" aria-label="Órdenes de voz"><svg class="ic"><use href="#i-mic"/></svg></button>
+        <div class="voice-text"><b>Órdenes de voz</b><small id="voiceInfo">Toca el micrófono y di: «adelante», «para», «izquierda», «piloto automático», «sigue la línea», «crucero», «radar», «luces», «pita», «más rápido».</small></div>
+      </div>
+      <div class="opt-row">
+        <div><b>Luces automáticas</b><small>Se encienden solas cuando hay poca luz (sensor de luz del micro:bit).</small></div>
+        <button class="switch" id="autoLights" role="switch" aria-checked="false" aria-label="Luces automáticas"><i></i></button>
+      </div>
+      <div class="opt-row">
+        <div><b>Brújula</b><small>Los imanes de los motores la desvían. Al calibrar, el coche gira unas vueltas, mide ese desvío y lo resta. Hazlo si el mapa gira raro.</small></div>
+        <button class="btn-s" id="calCompass">Calibrar</button>
+      </div>
+      <div class="opt-row">
+        <div><b>Registro</b><ul class="log" id="autoLog"><li><time>--:--</time><span>Sin sucesos todavía.</span></li></ul></div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="auto-bar card" aria-label="Mando rápido">
+    <button class="apad" data-cmd="izquierda" aria-label="Izquierda"><svg class="ic"><use href="#i-left"/></svg></button>
+    <button class="apad" data-cmd="avanzar" aria-label="Avanzar"><svg class="ic"><use href="#i-up"/></svg></button>
+    <button class="apad" data-cmd="atras" aria-label="Atrás"><svg class="ic"><use href="#i-down"/></svg></button>
+    <button class="apad" data-cmd="derecha" aria-label="Derecha"><svg class="ic"><use href="#i-right"/></svg></button>
+    <button class="auto-stop" id="autoStop"><svg class="ic"><use href="#i-stop"/></svg><span>PARAR</span></button>
+    <button class="voice-btn" id="voiceBtn2" aria-pressed="false" aria-label="Órdenes de voz"><svg class="ic"><use href="#i-mic"/></svg></button>
+  </footer>
+</section>
 
 <!-- Avisos -->
 <div class="toasts" id="toasts" aria-live="polite"></div>
@@ -2057,7 +2308,8 @@ const Tour = (() => {
     { sel: '#pad', title: 'Cruceta de movimiento', text: 'Mantén pulsada una flecha para avanzar, retroceder o girar. Al soltarla, el coche se para solo.', round: true, pad: 4 },
     { sel: '#stopBtn', title: 'PARAR', text: 'Freno de emergencia: detiene el coche al instante, pase lo que pase.', round: true, pad: 12 },
     { sel: '#speedCard', title: 'Velocidad', text: 'Desliza de 0 a 100 para ajustar la potencia. El arco cambia de color: azul suave, verde normal, naranja rápido.' },
-    { sel: '#extras', title: 'Extras', text: 'Bocina hace sonar el zumbador. Luces enciende o apaga los intermitentes. Seguridad activa la frenada automática con el sensor.' },
+    { sel: '#extras', title: 'Extras', text: 'Bocina hace sonar el zumbador. Luces enciende los faros (al girar parpadean solos como intermitentes). Seguridad activa la frenada automática con el sensor.' },
+    { sel: '#autoBtn', title: 'Autopiloto', text: 'Sensores en directo, mapa de lo que ve el coche, conducción automática (esquivar, seguir línea, crucero, radar) y órdenes de voz.', round: true },
     { sel: '#settingsBtn', title: 'Ajustes', text: 'Cambia el tema, el color o la vibración, y repite esta guía cuando quieras. ¡A conducir!', round: true },
   ];
   let i = 0, resolver = null, active = false, target = null;
@@ -2181,6 +2433,7 @@ const ble = new MicrobitUART({
       ble.send('vel' + speedValue());
       lastVelSent = speedValue();
       Toast.show({ type: 'ok', title: info.reconnected ? 'Reconectado' : '¡Conectado!', text: info.name || 'BBC micro:bit' });
+      AutoUI.connected();
       // El programa del micro:bit contesta "listo" al primer comando. Si no llega nada,
       // seguramente tiene un programa antiguo o distinto: lo decimos (sin bloquear nada).
       sendErrorShown = false; heardBack = false;
@@ -2195,6 +2448,7 @@ const ble = new MicrobitUART({
     }
     if (state === 'disconnected') {
       clearTimeout(heardTimer);
+      if (prevState !== 'disconnected') AutoUI.disconnected();
       releaseAll(false);
       if (info.reason === 'lost') {
         Haptics.pulse([40, 60, 40]);
@@ -2206,8 +2460,10 @@ const ble = new MicrobitUART({
     prevState = state;
   },
   onSent: cmd => showSent(cmd, 'sent'),
-  onReceive: text => {
+  onReceive: line => {
     heardBack = true;
+    if (Auto.handle(line)) return;                       // datos de sensores: los usa el autopiloto
+    const text = /^E[a-z_0-9]+$/.test(line) ? line.slice(1) : line;
     ui.lastRx.textContent = text.length > 18 ? text.slice(0, 17) + '…' : text;
     ui.lastRx.dataset.state = 'sent';
     ui.lastRx.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 300, easing: EASE });
@@ -2462,6 +2718,624 @@ ui.settings.addEventListener('click', async () => {
   const r = await Sheet.open('settings');
   if (r === 'tour') { await sleep(300); Tour.start(); }
 });
+
+/* =======================================================================
+   12. AUTOPILOTO — sensores, posición estimada, mapa y voz
+   -----------------------------------------------------------------------
+   El micro:bit manda ~10 veces por segundo la distancia (ultrasonidos), el
+   rumbo (brújula), los sensores de línea y lo que hace cada motor. Con eso:
+   1) Odometría: posición = velocidad × tiempo en la dirección del rumbo.
+   2) Filtro complementario para el rumbo: el modelo de las ruedas es rápido
+      pero se desvía con el tiempo; la brújula no se desvía pero tiene ruido
+      y va con retraso. Se mezclan: rumbo += α · (brújula − rumbo).
+      (La brújula la calcula el micro:bit con vectores y se calibra sola al
+      girar; si según cómo va montado sale al revés, aquí se detecta y se
+      le da la vuelta.)
+   3) Calibración automática por mínimos cuadrados: mientras va recto hacia
+      algo, la recta distancia–tiempo da su velocidad real; mientras gira,
+      la recta rumbo–tiempo da lo rápido que gira. Así corrige sola los
+      "microfallos" (pilas más o menos cargadas, suelo, ruedas…).
+   4) Mapa de ocupación con log-probabilidades (como los robots de verdad):
+      cada medida resta en las celdas que el sonido cruzó libres y suma
+      donde rebotó. Un eco falso suelto se borra solo; una pared vista
+      muchas veces se queda.
+   ======================================================================= */
+const DEG = Math.PI / 180;
+const wrapPi = a => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
+const wrap180 = d => { d = (d + 180) % 360; if (d < 0) d += 360; return d - 180; };
+
+// Recta de mínimos cuadrados y = a + b·x y su R² (1 = encaja perfecta).
+function linReg(xs, ys) {
+  const n = xs.length;
+  let sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+  for (let i = 0; i < n; i++) { sx += xs[i]; sy += ys[i]; sxx += xs[i] * xs[i]; sxy += xs[i] * ys[i]; syy += ys[i] * ys[i]; }
+  const vx = n * sxx - sx * sx, vy = n * syy - sy * sy;
+  if (vx <= 0 || vy <= 0) return { slope: 0, r2: 0 };
+  const cov = n * sxy - sx * sy;
+  return { slope: cov / vx, r2: (cov * cov) / (vx * vy) };
+}
+
+/* --- Mapa de ocupación: 200 × 200 celdas de 4 cm (8 × 8 m) --- */
+const Grid = (() => {
+  const CELL = 4, N = 200, HALF = N / 2;
+  const L = new Float32Array(N * N);          // log-probabilidad de "ocupado" de cada celda
+  const CONE = 9 * DEG;                        // medio ángulo del cono del ultrasonidos
+  const MAX_HIT = 250, NO_HIT_FREE = 110;      // cm
+  let version = 0, hits = 0;
+  const idx = (x, y) => {
+    const i = Math.floor(x / CELL) + HALF, j = HALF - 1 - Math.floor(y / CELL);
+    return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i;
+  };
+  const add = (k, dv) => { if (k >= 0) L[k] = clamp(L[k] + dv, -3, 3.5); };
+  // Una medida d (cm) desde (x, y) mirando hacia th (radianes, 0 = arriba, horario).
+  function ray(x, y, th, d) {
+    const hit = d > 2 && d < MAX_HIT;
+    const end = hit ? d - CELL * 0.8 : NO_HIT_FREE;
+    const free = hit ? -0.28 : -0.08;            // "no hubo eco" es poco fiable: resta menos
+    for (const a of [-CONE * 0.6, 0, CONE * 0.6]) {
+      const s = Math.sin(th + a), c = Math.cos(th + a);
+      let last = -2;
+      for (let r = CELL; r < end; r += CELL * 0.6) {
+        const k = idx(x + s * r, y + c * r);
+        if (k !== last) { add(k, free); last = k; }
+      }
+    }
+    if (hit) {
+      // El eco viene de algún punto del arco del cono: más peso en el centro.
+      const steps = Math.max(2, Math.ceil((2 * CONE * d) / CELL));
+      let last = -2;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps, a = th - CONE + 2 * CONE * u;
+        const k = idx(x + Math.sin(a) * d, y + Math.cos(a) * d);
+        if (k !== last) { add(k, 0.9 - 0.5 * Math.abs(2 * u - 1)); last = k; }
+      }
+      hits++;
+    }
+    version++;
+  }
+  function clear() { L.fill(0); hits = 0; version++; }
+  return { CELL, N, L, ray, clear, get version() { return version; }, get hits() { return hits; } };
+})();
+
+/* --- Estado del coche y estimación de su posición --- */
+const Auto = (() => {
+  const CAL_KEY = 'sv-cal-v1';
+  // cm/s por cada 1 % de motor · grados/s por 1 % de giro · sentido de la brújula
+  const cal = { kv: 0.33, kw: 3, nV: 0, nW: 0, hSign: 1 };
+  try { const c = JSON.parse(localStorage.getItem(CAL_KEY) || '{}'); if (c.kv > 0 && c.kw > 0) Object.assign(cal, c); } catch (e) { /* sin almacenamiento */ }
+  if (cal.hSign !== -1) cal.hSign = 1;
+  const saveCal = () => { try { localStorage.setItem(CAL_KEY, JSON.stringify(cal)); } catch (e) { /* nada */ } };
+
+  const st = { mode: 'manual', dist: null, heading: null, line: 0, mL: 0, mR: 0, ax: 0, ay: 0, az: 1024, light: null, sound: null, temp: null, flags: null, v: 0, odo: 0, hz: 0, lastData: 0 };
+  const pose = { x: 0, y: 0, th: 0 };
+  const trail = [{ x: 0, y: 0 }];
+  let h0 = null, lastT = 0, mChange = 0, frames = 0, hzFrom = performance.now(), signVotes = 0, bigErr = 0;
+  let radarBuf = null, radarRedraw = false, gBase = null, compassCal = false;
+  const lsV = [], lsW = [];
+  const eff = h => (cal.hSign * h + 360) % 360;         // rumbo con el sentido ya corregido
+  const subs = new Set();
+  const emit = what => subs.forEach(f => { try { f(what); } catch (e) { console.error(e); } });
+
+  function learn(now, d, h) {
+    const settled = now - mChange > 350;           // tras cambiar los motores el coche aún acelera
+    // Velocidad: los dos motores igual, acercándose o alejándose de algo que ve delante.
+    if (settled && st.mL === st.mR && st.mL !== 0 && d >= 12 && d <= 160) {
+      lsV.push([now / 1000, d]);
+      if (lsV.length > 30) lsV.shift();
+      if (lsV.length >= 8 && lsV[lsV.length - 1][0] - lsV[0][0] >= 0.8) {
+        const t0 = lsV[0][0];
+        const { slope, r2 } = linReg(lsV.map(p => p[0] - t0), lsV.map(p => p[1]));
+        const vMeas = -slope * Math.sign(st.mL);
+        if (r2 > 0.92 && vMeas > 2 && vMeas < 150) {
+          cal.kv = clamp(cal.kv + (vMeas / Math.abs(st.mL) - cal.kv) * 0.25, 0.03, 2);
+          cal.nV++; saveCal(); emit('cal');
+          lsV.splice(0, lsV.length >> 1);
+        }
+      }
+    } else lsV.length = 0;
+    // Giro: motores opuestos (gira sobre sí mismo) y la brújula (ya calibrada) dice cuánto ha girado.
+    if (settled && compassCal && st.mL === -st.mR && st.mL !== 0) {
+      const he = eff(h), prev = lsW[lsW.length - 1];
+      lsW.push([now / 1000, prev ? prev[1] + wrap180(he - prev[2]) : he, he]);
+      if (lsW.length > 30) lsW.shift();
+      if (lsW.length >= 6 && lsW[lsW.length - 1][0] - lsW[0][0] >= 0.6) {
+        const t0 = lsW[0][0];
+        const { slope, r2 } = linReg(lsW.map(p => p[0] - t0), lsW.map(p => p[1]));
+        const wMeas = slope * Math.sign(st.mL);
+        if (r2 > 0.9 && Math.abs(wMeas) > 10 && Math.abs(wMeas) < 1000) {
+          if (wMeas < 0) {
+            // La brújula gira al revés que las ruedas: según cómo va montada la
+            // micro:bit, el ángulo crece hacia el otro lado. Dos veces seguidas → se invierte.
+            if (++signVotes >= 2) flipSign();
+            lsW.length = 0;
+          } else {
+            signVotes = 0;
+            cal.kw = clamp(cal.kw + (wMeas / Math.abs(st.mL) - cal.kw) * 0.25, 0.2, 20);
+            cal.nW++; saveCal(); emit('cal');
+            lsW.splice(0, lsW.length >> 1);
+          }
+        }
+      }
+    } else lsW.length = 0;
+  }
+
+  function flipSign() {
+    cal.hSign = -cal.hSign; signVotes = 0; saveCal();
+    // El "arriba" del mapa era la brújula al empezar: con el sentido nuevo es su opuesto.
+    // El rumbo filtrado hasta ahora mezclaba dos sentidos contrarios: se rehace con la brújula.
+    if (h0 !== null) h0 = (360 - h0) % 360;
+    if (h0 !== null && st.heading !== null) pose.th = wrapPi((eff(st.heading) - h0) * DEG);
+    if (radarBuf) radarRedraw = true;
+    emit('cal');
+  }
+  // Radar: se guardan sus medidas para poder redibujarlas si se corrige la brújula a mitad de vuelta.
+  function radarDone() {
+    if (radarBuf && radarRedraw && h0 !== null) {
+      for (const [h, d] of radarBuf) {
+        const th = wrapPi((eff(h) - h0) * DEG);
+        Grid.ray(pose.x + 6 * Math.sin(th), pose.y + 6 * Math.cos(th), th, d);
+      }
+    }
+    radarBuf = null; radarRedraw = false;
+  }
+
+  function onF(d, h, line, mL, mR) {
+    const now = performance.now();
+    const dt = lastT ? Math.min((now - lastT) / 1000, 0.4) : 0;
+    lastT = now;
+    // 1) Odometría con lo que hicieron los motores desde el paquete anterior.
+    const v = cal.kv * (st.mL + st.mR) / 2;
+    const w = (cal.kw * (st.mL - st.mR) / 2) * DEG;
+    pose.th = wrapPi(pose.th + w * dt);
+    // 2) Filtro complementario con la brújula.
+    const he = eff(h);
+    if (h0 === null) { h0 = he; pose.th = 0; }
+    const err = wrapPi((he - h0) * DEG - pose.th);
+    const turning = st.mL !== st.mR;
+    let alpha = turning ? 0.12 : 0.3;                  // girando, la brújula va con retraso
+    // Un salto grande suelto suele ser un hierro cerca: se fía poco. Pero si la brújula
+    // insiste ~0,6 s (alguien giró el coche con la mano, patinó…), tiene razón ella.
+    if (Math.abs(err) > 45 * DEG) { bigErr++; alpha = bigErr >= 6 ? 0.5 : turning ? 0.12 : 0.04; } else bigErr = 0;
+    pose.th = wrapPi(pose.th + alpha * err);
+    pose.x += v * dt * Math.sin(pose.th);
+    pose.y += v * dt * Math.cos(pose.th);
+    st.v = v; st.odo += Math.abs(v * dt);
+    const lastP = trail[trail.length - 1];
+    if (Math.hypot(pose.x - lastP.x, pose.y - lastP.y) > 2) { trail.push({ x: pose.x, y: pose.y }); if (trail.length > 3000) trail.splice(0, 500); }
+    // 3) Aprende su velocidad y su giro reales.
+    if (mL !== st.mL || mR !== st.mR) mChange = now;
+    Object.assign(st, { dist: d, heading: h, line, mL, mR, lastData: now });
+    learn(now, d, h);
+    // 4) Mapa: el sensor está unos 6 cm por delante del centro del coche.
+    if (st.mode === 'radar') {
+      if (!radarBuf) radarBuf = [];
+      radarBuf.push([h, d]);
+    }
+    // (si la brújula se corrigió a mitad de radar, la vuelta se dibuja entera al acabar)
+    if (!(st.mode === 'radar' && radarRedraw)) Grid.ray(pose.x + 6 * Math.sin(pose.th), pose.y + 6 * Math.cos(pose.th), pose.th, d);
+    frames++;
+    if (now - hzFrom >= 1000) { st.hz = frames * 1000 / (now - hzFrom); frames = 0; hzFrom = now; }
+    emit('F');
+  }
+
+  // Devuelve true si la línea era de telemetría (y no hay que enseñarla en "Recibido").
+  function handle(line) {
+    const tag = line[0], body = line.slice(1);
+    if (tag === 'F' && /^-?\d+(,-?\d+){4}$/.test(body)) { onF(...body.split(',').map(Number)); return true; }
+    if (tag === 'S' && /^-?\d+(,-?\d+){6}$/.test(body)) {
+      const [ax, ay, az, light, sound, temp, flags] = body.split(',').map(Number);
+      if (!gBase && Math.hypot(ax, ay, az) > 300) gBase = [ax, ay, az];   // postura "en reposo" para medir la inclinación
+      compassCal = !!(flags & 8);
+      Object.assign(st, { ax, ay, az, light, sound, temp, flags, lastData: performance.now() });
+      emit('S');
+      return true;
+    }
+    if (tag === 'M' && /^(manual|explorar|carril|crucero|radar)$/.test(body)) {
+      if (st.mode === 'radar' && body !== 'radar') radarDone();
+      st.mode = body; emit('M'); return true;
+    }
+    if (tag === 'E' && /^[a-z_0-9]+$/.test(body)) {
+      if (body === 'brujula_ok') compassCal = true;
+      emit('E:' + body); return false;
+    }
+    return false;
+  }
+
+  function resetMap() {
+    Grid.clear();
+    pose.x = pose.y = pose.th = 0;
+    h0 = null;                                   // el próximo dato de la brújula marca el "arriba" del mapa
+    if (radarBuf) radarBuf = [];
+    radarRedraw = false;
+    trail.length = 0; trail.push({ x: 0, y: 0 });
+    st.odo = 0;
+    emit('reset');
+  }
+  // Inclinación respecto a la postura en reposo (sirve vaya la micro:bit de pie o tumbada).
+  function tilt() {
+    if (!gBase) return null;
+    const a = [st.ax, st.ay, st.az], na = Math.hypot(...a), nb = Math.hypot(...gBase);
+    if (!na) return null;
+    const cos = clamp((a[0] * gBase[0] + a[1] * gBase[1] + a[2] * gBase[2]) / (na * nb), -1, 1);
+    const k = gBase.map(Math.abs).indexOf(Math.max(...gBase.map(Math.abs)));      // eje vertical en reposo
+    const other = [0, 1, 2].filter(i => i !== k).map(i => a[i] / na - gBase[i] / nb);
+    return { deg: Math.acos(cos) / DEG, dx: other[0], dy: other[1] };
+  }
+  function disconnected() { compassCal = false; gBase = null; st.flags = null; st.hz = 0; st.lastData = 0; st.mL = st.mR = 0; st.v = 0; lastT = 0; st.mode = 'manual'; emit('M'); emit('F'); }
+
+  return { st, pose, trail, cal, handle, resetMap, disconnected, tilt, on: f => subs.add(f) };
+})();
+
+/* --- Dibujo del mapa --- */
+const MapView = (() => {
+  const cv = $('#mapCv'), ctx = cv.getContext('2d');
+  const off = document.createElement('canvas');
+  off.width = off.height = Grid.N;
+  const octx = off.getContext('2d');
+  const img = octx.createImageData(Grid.N, Grid.N);
+  let W = 0, H = 0, dpr = 1, scale = 1.4, follow = true, cx = 0, cy = 0, painted = -1, raf = 0, visible = false;
+  let accent = [52, 226, 122], ink = [233, 238, 246];
+
+  function readColors() {
+    const cs = getComputedStyle(rootEl);
+    accent = cs.getPropertyValue('--a').trim().split(/\s+/).map(Number);
+    ink = rootEl.dataset.theme === 'light' ? [14, 23, 38] : [233, 238, 246];
+    painted = -1;
+  }
+  function paintGrid() {
+    const L = Grid.L, px = img.data;
+    for (let k = 0; k < L.length; k++) {
+      const l = L[k], o = k * 4;
+      if (l > 0.35) {
+        const p = 1 - 1 / (1 + Math.exp(l));
+        px[o] = 255; px[o + 1] = 122; px[o + 2] = 89; px[o + 3] = Math.round(clamp((p - 0.55) * 2.6, 0.25, 1) * 255);
+      } else if (l < -0.2) {
+        px[o] = accent[0]; px[o + 1] = accent[1]; px[o + 2] = accent[2]; px[o + 3] = Math.round(clamp(-l * 0.09, 0.04, 0.26) * 255);
+      } else px[o + 3] = 0;
+    }
+    octx.putImageData(img, 0, 0);
+    painted = Grid.version;
+  }
+  function resize() {
+    const r = cv.getBoundingClientRect();
+    if (!r.width) return;
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    request();
+  }
+  const sx = x => W / 2 + (x - cx) * scale;
+  const sy = y => H / 2 - (y - cy) * scale;
+
+  function draw() {
+    const pose = Auto.pose;
+    if (follow) { cx = pose.x; cy = pose.y; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    // Cuadrícula cada 50 cm
+    ctx.strokeStyle = `rgb(${ink.join(' ')} / .07)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const step = 50;
+    for (let x = Math.floor((cx - W / 2 / scale) / step) * step; x <= cx + W / 2 / scale; x += step) { ctx.moveTo(Math.round(sx(x)) + .5, 0); ctx.lineTo(Math.round(sx(x)) + .5, H); }
+    for (let y = Math.floor((cy - H / 2 / scale) / step) * step; y <= cy + H / 2 / scale; y += step) { ctx.moveTo(0, Math.round(sy(y)) + .5); ctx.lineTo(W, Math.round(sy(y)) + .5); }
+    ctx.stroke();
+    // Mapa de ocupación
+    if (painted !== Grid.version) paintGrid();
+    const half = (Grid.N / 2) * Grid.CELL, size = Grid.N * Grid.CELL * scale;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, sx(-half), sy(half), size, size);
+    // Recorrido
+    const tr = Auto.trail;
+    if (tr.length > 1) {
+      ctx.strokeStyle = `rgb(${accent.join(' ')} / .85)`;
+      ctx.lineWidth = 2.5; ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.beginPath();
+      tr.forEach((p, i) => (i ? ctx.lineTo(sx(p.x), sy(p.y)) : ctx.moveTo(sx(p.x), sy(p.y))));
+      ctx.lineTo(sx(pose.x), sy(pose.y));
+      ctx.stroke();
+    }
+    // Cono del ultrasonidos hasta lo que ve ahora
+    const d = Auto.st.dist;
+    const rx = sx(pose.x), ry = sy(pose.y);
+    if (d !== null && Auto.st.lastData) {
+      const reach = Math.min(d, 250) * scale, a0 = pose.th - Math.PI / 2;
+      ctx.fillStyle = d < 250 ? 'rgb(255 122 89 / .16)' : `rgb(${accent.join(' ')} / .08)`;
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.arc(rx, ry, reach, a0 - 9 * DEG, a0 + 9 * DEG); ctx.closePath(); ctx.fill();
+    }
+    // El coche (flecha redondeada)
+    ctx.save();
+    ctx.translate(rx, ry); ctx.rotate(pose.th);
+    const s = clamp(scale * 9, 9, 18);
+    ctx.fillStyle = `rgb(${accent.join(' ')})`;
+    ctx.shadowColor = `rgb(${accent.join(' ')} / .6)`; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * .72, s * .8); ctx.lineTo(0, s * .45); ctx.lineTo(-s * .72, s * .8); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    $('#mapEmpty').hidden = Grid.hits > 0 || Auto.trail.length > 3;
+  }
+  function request() { if (!raf && visible) raf = requestAnimationFrame(() => { raf = 0; draw(); }); }
+
+  // Arrastrar para mover, pellizcar o rueda para hacer zoom
+  const pts = new Map();
+  let pinch = 0;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+  cv.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    if (pts.size === 1) {
+      setFollow(false);
+      cx -= (e.clientX - p.x) / scale; cy += (e.clientY - p.y) / scale;
+    }
+    p.x = e.clientX; p.y = e.clientY;
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()], dd = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch) zoom(dd / pinch);
+      pinch = dd;
+    }
+    request();
+  });
+  const up = e => { pts.delete(e.pointerId); pinch = 0; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+
+  function zoom(f) { scale = clamp(scale * f, 0.25, 8); request(); }
+  function setFollow(on) { follow = on; $('#mapFollow').setAttribute('aria-pressed', String(on)); request(); }
+  function save() {
+    const a = document.createElement('a');
+    const out = document.createElement('canvas');
+    out.width = cv.width; out.height = cv.height;
+    const o = out.getContext('2d');
+    o.fillStyle = getComputedStyle(document.body).backgroundColor; o.fillRect(0, 0, out.width, out.height);
+    o.drawImage(cv, 0, 0);
+    a.href = out.toDataURL('image/png');
+    a.download = 'mapa-maqueen.png';
+    a.click();
+  }
+  $('#mapIn').addEventListener('click', () => zoom(1.3));
+  $('#mapOut').addEventListener('click', () => zoom(1 / 1.3));
+  $('#mapFollow').addEventListener('click', () => setFollow(true));
+  $('#mapSave').addEventListener('click', save);
+  addEventListener('resize', resize);
+
+  return {
+    show() { visible = true; readColors(); resize(); },
+    hide() { visible = false; },
+    request, readColors,
+  };
+})();
+
+/* --- Órdenes de voz (micrófono del móvil, reconocimiento de Chrome) --- */
+const Voice = (() => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btns = [$('#voiceBtn'), $('#voiceBtn2')], info = $('#voiceInfo');
+  let rec = null, on = false, pulseTimer = 0;
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  // Mueve un rato y para (con la voz hay retraso: así nunca se queda andando sin control).
+  const pulse = (cmd, ms) => { clearTimeout(pulseTimer); send(cmd); pulseTimer = setTimeout(() => send('parar', { quiet: true }), ms); };
+  const RULES = [
+    [/\b(alto|stop|frena|quieto|detente|parate|parar)\b|^\s*para\s*$/, 'Parar', () => { clearTimeout(pulseTimer); AutoUI.stop(); }],
+    [/\b(piloto automatico|autopiloto|automatico|explora|explorar|conduce solo)\b/, 'Piloto automático', () => AutoUI.setMode('explorar')],
+    [/\b(sigue la linea|linea|carril)\b/, 'Seguir la línea', () => AutoUI.setMode('carril')],
+    [/\b(crucero|sigueme)\b/, 'Crucero', () => AutoUI.setMode('crucero')],
+    [/\b(radar|escanea|escanear|mapa)\b/, 'Radar 360°', () => AutoUI.setMode('radar')],
+    [/\b(mas rapido|acelera|rapido)\b/, 'Más rápido', () => AutoUI.speedBy(20)],
+    [/\b(mas despacio|despacio|lento|frena un poco)\b/, 'Más despacio', () => AutoUI.speedBy(-20)],
+    [/\b(adelante|avanza|avanzar|recto)\b/, 'Adelante', () => pulse('avanzar', 1500)],
+    [/\b(atras|retrocede|marcha atras)\b/, 'Atrás', () => pulse('atras', 1200)],
+    [/\b(izquierda)\b/, 'Izquierda', () => pulse('izquierda', 450)],
+    [/\b(derecha)\b/, 'Derecha', () => pulse('derecha', 450)],
+    [/\b(luces|luz|faros)\b/, 'Luces', () => ui.lights.click()],
+    [/\b(pita|pitar|bocina|claxon)\b/, 'Bocina', () => ui.horn.click()],
+  ];
+  function heard(text) {
+    const t = norm(text);
+    const rule = RULES.find(([re]) => re.test(t));
+    info.innerHTML = '';
+    const b = document.createElement('span');
+    b.className = 'voice-heard';
+    b.textContent = `«${text.trim()}»`;
+    info.append(b, document.createTextNode(rule ? ` → ${rule[1]}` : ' → no la entiendo'));
+    if (rule) { Haptics.pulse(10); rule[2](); }
+  }
+  function setOn(v) {
+    on = v;
+    btns.forEach(b => b.setAttribute('aria-pressed', String(v)));
+  }
+  function start() {
+    if (!SR) { Toast.show({ type: 'warn', title: 'Sin reconocimiento de voz', text: 'Este navegador no lo tiene. Usa Chrome en Android o en el ordenador.' }); return; }
+    rec = new SR();
+    rec.lang = 'es-ES'; rec.continuous = true; rec.interimResults = false;
+    rec.onresult = e => { const r = e.results[e.results.length - 1]; if (r.isFinal) heard(r[0].transcript); };
+    rec.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { setOn(false); Toast.show({ type: 'warn', title: 'Sin permiso para el micrófono', text: 'Permite el micrófono a esta página en Chrome.' }); }
+    };
+    rec.onend = () => { if (on) setTimeout(() => { try { rec.start(); } catch (e) { /* ya estaba */ } }, 250); };
+    try { rec.start(); setOn(true); info.textContent = 'Escuchando… di una orden.'; } catch (e) { setOn(false); }
+  }
+  function stop() { setOn(false); clearTimeout(pulseTimer); try { rec && rec.stop(); } catch (e) { /* nada */ } }
+  btns.forEach(b => b.addEventListener('click', () => { Haptics.pulse(10); on ? stop() : start(); }));
+  return { stop, heard };
+})();
+
+/* --- Pantalla del autopiloto --- */
+const AutoUI = (() => {
+  const el = $('#auto');
+  const MODE_HINT = {
+    manual: 'Conduces tú (también con los botones de abajo). El mapa se dibuja mientras te mueves.',
+    explorar: 'Conduce solo: frena suave al acercarse y esquiva obstáculos, bordes de mesa y líneas negras. Para con PARAR, el botón B o una palmada.',
+    carril: 'Pon el coche encima de una línea negra antes de activarlo: la sigue y frena si hay algo delante.',
+    crucero: 'Va recto a la velocidad elegida y se queda a 20 cm de lo que tenga delante (prueba con la mano).',
+    radar: 'Da una vuelta sobre sí mismo midiendo distancias y dibuja lo que hay alrededor. La primera vez gira 6 s más para calibrar la brújula.',
+  };
+  const EVENTS = {
+    freno: ['warn', 'Frenada de emergencia'], choque: ['error', 'Choque detectado: parado'], obstaculo: ['info', 'Obstáculo: lo esquiva'],
+    borde: ['warn', 'Borde o línea negra: marcha atrás'], atasco: ['warn', 'Atascado: marcha atrás'], palmada: ['info', 'Palmada: parado'],
+    radar: ['ok', 'Radar terminado: mira el mapa'], luces1: ['info', 'Luces encendidas (poca luz)'], luces0: ['info', 'Luces apagadas'],
+    brujula_ok: ['ok', 'Brújula calibrada: empieza el mapa'],
+  };
+  const TOAST_EVENTS = new Set(['freno', 'choque', 'palmada', 'radar']);
+  let open = false, pending = null, uiRaf = 0;
+
+  const fmt = (n, d = 0) => n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+  function log(text) {
+    const ul = $('#autoLog');
+    if (ul.dataset.used !== '1') { ul.innerHTML = ''; ul.dataset.used = '1'; }
+    const li = document.createElement('li');
+    const d = new Date();
+    li.innerHTML = `<time>${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}</time><span></span>`;
+    li.lastChild.textContent = text;
+    ul.prepend(li);
+    while (ul.children.length > 5) ul.lastChild.remove();
+  }
+
+  function renderModes() {
+    const m = pending || Auto.st.mode;
+    $$('#modes button').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.classList.toggle('wait', b.dataset.mode === pending); });
+    $('#modeHint').textContent = MODE_HINT[m];
+  }
+  function setMode(m) {
+    if (!ble.connected) { nudgeConnect(); return; }
+    if (m === 'manual') { stop(); return; }
+    if (!MODE_HINT[m]) return;
+    ble.send('tele1');
+    send(m === 'radar' ? 'radar' : 'modo:' + m);
+    pending = m; renderModes();
+    setTimeout(() => { if (pending === m) { pending = null; renderModes(); } }, 2500);
+    log('Modo: ' + $(`#modes [data-mode="${m}"]`).textContent);
+  }
+  function stop() {
+    pending = null;
+    releaseAll(true);                       // manda "parar": el micro:bit vuelve a manual y frena
+    Auto.st.mode = 'manual';
+    renderModes();
+  }
+  function speedBy(dv) {
+    ui.speed.value = clamp(speedValue() + dv, 0, 100);
+    ui.speed.dispatchEvent(new Event('input'));
+    ui.speed.dispatchEvent(new Event('change'));
+    log('Velocidad: ' + speedValue());
+  }
+
+  function renderTiles() {
+    uiRaf = 0;
+    const s = Auto.st, live = s.lastData && performance.now() - s.lastData < 2500;
+    const hz = $('#autoHz');
+    hz.dataset.live = live ? '1' : '0';
+    hz.textContent = live ? `${fmt(s.hz)} datos/s` : 'sin datos';
+    $('#autoSub').textContent = !ble.connected ? 'Conecta el coche para ver sus sensores' : live ? (ble.device && ble.device.name) || 'Conectado' : 'Esperando datos del micro:bit…';
+    if (s.dist !== null) {
+      const far = s.dist >= 250;
+      $('#tDist').innerHTML = far ? 'libre<small>&gt; 2,5 m</small>' : `${s.dist}<small>cm</small>`;
+      const bar = $('#tDistBar');
+      bar.dataset.level = s.dist < 15 ? 'danger' : s.dist < 35 ? 'warn' : '';
+      bar.firstChild.style.width = `${far ? 100 : clamp(s.dist / 150 * 100, 2, 100)}%`;
+    }
+    if (s.heading !== null) {
+      const th = ((Auto.pose.th / DEG) % 360 + 360) % 360;
+      $('#tHead').innerHTML = `${fmt(th)}<small>°</small>`;
+      $('#tNeedle').style.transform = `rotate(${-th}deg)`;
+      $('#tHeadSub').textContent = s.flags !== null && !(s.flags & 8) ? 'brújula sin calibrar: haz un Radar' : 'respecto al inicio del mapa';
+    }
+    $('#tSpeed').innerHTML = `${fmt(Math.abs(s.v))}<small>cm/s</small>`;
+    $('#tOdo').textContent = `Recorrido: ${fmt(s.odo / 100, 1)} m · x ${fmt(Auto.pose.x)} y ${fmt(Auto.pose.y)} cm`;
+    $('#tLineL').dataset.on = s.line & 2 ? '1' : '0';
+    $('#tLineR').dataset.on = s.line & 1 ? '1' : '0';
+    $('#tLineSub').textContent = s.line === 3 ? 'los dos en negro' : s.line === 2 ? 'izquierdo en negro' : s.line === 1 ? 'derecho en negro' : 'suelo claro';
+    [['#tMotL', s.mL], ['#tMotR', s.mR]].forEach(([id, m]) => {
+      const i = $(id), h = Math.abs(m) / 2;
+      i.style.height = h + '%'; i.style.bottom = m >= 0 ? '50%' : `${50 - h}%`; i.dataset.neg = m < 0 ? '1' : '0';
+    });
+    $('#tMotSub').textContent = s.mL || s.mR ? `${s.mL} % · ${s.mR} %` : 'parados';
+    if (s.light !== null) {
+      const t = Auto.tilt();
+      if (t) {
+        $('#tTilt').textContent = t.deg < 3 ? 'Recto (como al arrancar)' : `${fmt(t.deg)}° respecto al suelo`;
+        $('#tLevel').style.transform = `translate(${clamp(t.dx * 40, -14, 14)}px, ${clamp(t.dy * 40, -14, 14)}px)`;
+      }
+      $('#tEnv').textContent = `Luz ${Math.round(s.light / 2.55)} % · sonido ${Math.round(s.sound / 2.55)} % · ${s.temp} °C`;
+      $('#tLightBar').firstChild.style.width = `${s.light / 2.55}%`;
+      $('#tSoundBar').firstChild.style.width = `${s.sound / 2.55}%`;
+    }
+    const c = Auto.cal, v60 = c.kv * 60, w60 = c.kw * 60;
+    $('#tLearn').textContent = `A velocidad 60: ${fmt(v60)} cm/s y gira ${fmt(w60)}°/s. ` +
+      (c.nV || c.nW ? `Ajustado con ${c.nV + c.nW} medidas (rectas de mínimos cuadrados).` : 'Aún usa valores de partida: conduce recto hacia una pared o usa el Radar y se ajustará solo.');
+    MapView.request();
+  }
+  const requestTiles = () => { if (open && !uiRaf) uiRaf = requestAnimationFrame(renderTiles); };
+
+  Auto.on(what => {
+    if (what === 'M') {
+      if (pending === Auto.st.mode || pending === null) pending = null;
+      renderModes();
+    } else if (what === 'S') {
+      const f = Auto.st.flags;
+      if (f !== null) {
+        if (extrasState.luces !== !!(f & 1)) setExtra('luces', !!(f & 1));
+        if (extrasState.seguridad !== !!(f & 2)) setExtra('seguridad', !!(f & 2));
+        $('#autoLights').setAttribute('aria-checked', String(!!(f & 4)));
+      }
+    } else if (what.startsWith('E:')) {
+      const name = what.slice(2), ev = EVENTS[name];
+      if (name === 'brujula_ok') {
+        Auto.resetMap();                      // lo dibujado mientras calibraba no vale: mapa limpio
+      } else if (name === 'luces1' || name === 'luces0') setExtra('luces', name === 'luces1');
+      if (ev) {
+        log(ev[1]);
+        if (TOAST_EVENTS.has(name)) Toast.show({ type: ev[0], title: ev[1] });
+        if (name === 'choque' || name === 'freno') Haptics.pulse([40, 50, 40]);
+      }
+    }
+    requestTiles();
+  });
+
+  function show() {
+    open = true;
+    el.hidden = false;
+    document.body.classList.add('lock');
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+    MapView.show();
+    renderModes();
+    renderTiles();
+    if (ble.connected) ble.send('tele1');
+  }
+  function hide() {
+    open = false;
+    el.classList.remove('on');
+    MapView.hide();
+    Voice.stop();
+    if (ble.connected && Auto.st.mode === 'manual') ble.send('tele0');
+    setTimeout(() => { if (!open) { el.hidden = true; if (!Sheet.isOpen && !Help.isOpen) document.body.classList.remove('lock'); } }, 380);
+  }
+
+  $('#autoBtn').addEventListener('click', () => { Haptics.pulse(8); show(); });
+  $('#autoBack').addEventListener('click', hide);
+  $$('#modes button').forEach(b => b.addEventListener('click', () => { Haptics.pulse(10); setMode(b.dataset.mode); }));
+  $('#autoStop').addEventListener('click', () => { Haptics.pulse(28); stop(); log('Parado'); });
+  $('#autoLights').addEventListener('click', () => {
+    if (!send('lucesauto')) return;
+    const on = $('#autoLights').getAttribute('aria-checked') !== 'true';
+    $('#autoLights').setAttribute('aria-checked', String(on));
+    log(on ? 'Luces automáticas activadas' : 'Luces automáticas desactivadas');
+  });
+  $('#calCompass').addEventListener('click', () => { if (!ble.connected) { nudgeConnect(); return; } ble.send('tele1'); send('brujula'); pending = 'radar'; renderModes(); log('Calibrando la brújula (girando)'); });
+  $('#mapClear').addEventListener('click', () => { Auto.resetMap(); log('Mapa borrado'); requestTiles(); });
+  // Mando rápido de abajo: mantener = moverse, soltar = parar (igual que la cruceta)
+  $$('.auto-bar .apad').forEach(btn => {
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (err) { /* nada */ } pressDir(btn, 'a' + e.pointerId); });
+    const up = e => releaseDir('a' + e.pointerId);
+    btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('lostpointercapture', up);
+    btn.addEventListener('contextmenu', e => e.preventDefault());
+  });
+  addEventListener('keydown', e => { if (open && e.key === 'Escape' && !Sheet.isOpen && !Help.isOpen) hide(); });
+  setInterval(() => { if (open) requestTiles(); }, 1000);     // para que "sin datos" aparezca aunque no llegue nada
+
+  return {
+    setMode, stop, speedBy, show, hide,
+    get isOpen() { return open; },
+    connected() { if (open) ble.send('tele1'); renderModes(); requestTiles(); },
+    disconnected() { pending = null; Auto.disconnected(); renderModes(); requestTiles(); },
+  };
+})();
 
 /* ========== 11. ARRANQUE ========== */
 function renderSupport() {

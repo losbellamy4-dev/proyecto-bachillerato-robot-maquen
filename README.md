@@ -79,7 +79,24 @@ Cada comando es texto UTF-8 **terminado en salto de línea `\n`**.
 | `vel0` … `vel100` | Al mover el deslizador (máx. uno cada 80 ms, el valor final siempre llega) y al conectar. Ej.: `vel75` |
 | `bocina` | Botón Bocina |
 | `luces` | Botón Luces (alterna ON/OFF) |
-| `seguridad` | Botón Seguridad (alterna ON/OFF la frenada de emergencia por sensor) |
+| `seguridad` | Botón Seguridad (alterna ON/OFF la frenada de emergencia por sensor y el «airbag» por choque) |
+| `modo:explorar` · `modo:carril` · `modo:crucero` · `modo:manual` | Pantalla **Autopiloto**: piloto automático, seguir línea, crucero adaptativo o volver a manual |
+| `radar` | Radar 360°: gira una vuelta midiendo distancias |
+| `tele1` / `tele0` | Empieza / deja de mandar los datos de los sensores (al abrir y cerrar el Autopiloto) |
+| `lucesauto` | Luces automáticas según la luz ambiente |
+| `brujula` | Recalibra la brújula girando unas vueltas |
+
+Cualquier orden del mando (`avanzar`, `parar`…) **desactiva el piloto automático**, como pisar el freno en un coche de verdad.
+
+Lo que manda el micro:bit a la app (una línea cada mensaje):
+
+| Mensaje | Qué es |
+|---|---|
+| `F<distancia>,<rumbo>,<línea>,<motor izq>,<motor der>` | ~10 veces/s: cm, grados, sensores de línea (2 = izq. en negro, 1 = der.), motores de −100 a 100 % |
+| `S<ax>,<ay>,<az>,<luz>,<sonido>,<temperatura>,<estado>` | 1 vez/s: acelerómetro (mg), luz y sonido (0–255), °C y estado (1 luces, 2 seguridad, 4 luces auto, 8 brújula calibrada) |
+| `M<modo>` | Cambio de modo |
+| `E<suceso>` | `freno`, `choque`, `obstaculo`, `borde`, `atasco`, `palmada`, `radar`, `brujula_ok`, `luces1`/`luces0` |
+| `listo` | Respuesta al primer comando tras conectar |
 
 Notas para cuadrarlo con MakeCode:
 - Los comandos van **en minúsculas y sin acentos**, exactamente como en la tabla.
@@ -100,13 +117,16 @@ El programa completo está en [`main.ts`](main.ts) y el proyecto en [`pxt.json`]
 Después: **Descargar** al micro:bit (con el cable USB). Al encenderlo debe salir el **símbolo de Bluetooth**.
 
 Qué hace:
-- Cada comando se procesa al instante; lo lento (pantalla, bocina, sensor) va en bucles aparte, para que un `parar` nunca espere.
-- `vel0…vel100` se pasa a la escala de los motores (0–255) empezando en 45, que es lo mínimo para que el coche se mueva. Si cambias la velocidad mientras se mueve, se aplica al momento.
-- Si se corta el Bluetooth, el coche **se para** y luces y seguridad vuelven a OFF (como la app al reconectar).
-- **Seguridad** ON: si va hacia delante y hay algo a menos de 15 cm, frena, pita y manda `freno` (sale en *Recibido*).
-- Pantalla: símbolo de Bluetooth = esperando al móvil · ✔ = conectado y parado · flecha = dirección.
+- Cada comando se procesa al instante; lo lento (pantalla, bocina, sensores) va en bucles aparte, para que un `parar` nunca espere.
+- `vel0…vel100` se pasa a la escala de los motores (0–255) empezando en 45, que es lo mínimo para que el coche se mueva.
+- Si se corta el Bluetooth, el coche **se para** y todo vuelve a OFF (como la app al reconectar).
+- **Seguridad** ON: frena si hay algo a menos de 15 cm o si detecta un choque (acelerómetro).
+- **Modos automáticos**: piloto automático, seguir línea, crucero adaptativo y radar 360° (ver [sección 7](#7-autopiloto-sensores-mapa-y-voz)). Los decide el propio micro:bit, así que no dependen del retraso del Bluetooth; si la conexión se corta, el coche se para por seguridad.
+- **Sin móvil**: botón **A** = piloto automático · botón **B** = parar · tocar el **logo** = bocina · una **palmada** fuerte = parar el piloto automático.
+- **Faros e intermitentes**: con *Luces* ON se encienden los dos; si no, al girar parpadea el del lado del giro.
+- Pantalla: símbolo de Bluetooth = esperando al móvil · ✔ = conectado y parado · flecha = dirección · **A** autopiloto · **L** línea · **C** crucero · **R** radar.
 
-Es para el **Maqueen Lite** (extensión `maqueen` de DFRobot). El Maqueen Plus usa otra extensión y otros bloques de motor.
+Es para el **Maqueen Lite** con **micro:bit V2** (extensión `maqueen` de DFRobot). Usa el micrófono y el logo táctil, que solo tiene la V2, y no cabe en la V1 con el Bluetooth: por eso `pxt.json` lo marca como «solo V2». Si al pegarlo a mano MakeCode dice que el programa es demasiado grande, impórtalo con la *Forma 1*.
 
 ---
 
@@ -133,6 +153,8 @@ Para no depender de esto, la app pide las dos características y **elige por sus
 | «El micro:bit no deja conectar» | Casi siempre es el emparejamiento: en MakeCode, *Configuración del proyecto* → **No Pairing Required** → vuelve a descargar. Y en el móvil, Ajustes → Bluetooth → «olvida» el micro:bit si lo emparejaste antes. |
 | «El micro:bit no tiene el Bluetooth UART» | Su programa no inicia el servicio UART: descárgale el programa de `main.ts`. |
 | «Conectado, pero el micro:bit no contesta» | Tiene un programa antiguo o distinto: el de este repositorio contesta `listo` al conectar. |
+| MakeCode: «programa demasiado grande» | Es por la micro:bit V1 antigua. Impórtalo con *Importar URL* (forma 1), que lo marca como solo V2. |
+| El mapa gira raro o se deforma | Haz un **Radar 360°** o pulsa *Calibrar* en la brújula: el coche gira, mide el desvío de los imanes de los motores y lo resta. Aleja el coche de hierros y altavoces. |
 | Conecta pero el coche no se mueve | Velocidad a 0, pilas bajas o interruptor del Maqueen apagado. Si usas otro programa, que lea hasta el salto de línea (`Delimiters.NewLine`) y que los comandos coincidan exactamente. |
 
 ---
@@ -152,7 +174,35 @@ Medidas de seguridad incluidas: soltar = `parar`, botón PARAR siempre activo, `
 
 ---
 
-## 7. Creador Web (`creador-web.html`)
+## 7. Autopiloto (sensores, mapa y voz)
+
+Botón del radar (arriba, en verde) → pantalla **Autopiloto**:
+
+- **Sensores en directo**: distancia, giro, velocidad estimada y recorrido, sensores de línea, motores, inclinación, luz, sonido y temperatura (unas 10 lecturas por segundo).
+- **Modos**: *Manual* · *Piloto automático* (avanza, frena suave al acercarse y esquiva obstáculos, bordes de mesa y líneas negras; si choca o se atasca, marcha atrás y busca hueco) · *Seguir línea* (pon el coche encima de una línea negra: la sigue y frena si hay algo delante) · *Crucero* (va a la velocidad elegida y se queda a 20 cm de lo que tenga delante) · *Radar 360°*.
+- **Mapa** de lo que ve el coche, con su recorrido. Se puede mover, ampliar, borrar y guardar como imagen.
+- **Órdenes de voz** con el micrófono del móvil (Chrome): «adelante», «atrás», «izquierda», «derecha», «para», «piloto automático», «sigue la línea», «crucero», «radar», «luces», «pita», «más rápido», «más despacio». Los movimientos por voz duran un momento y paran solos.
+- **Mando rápido** abajo y **PARAR** siempre a mano.
+
+Empieza siempre con un **Radar 360°**: calibra la brújula (la primera vez gira 6 s más) y dibuja la habitación.
+
+### Las matemáticas que corrigen los «microfallos»
+
+| Problema | Solución |
+|---|---|
+| El ultrasonido a veces da un eco falso | **Mediana de 3** medidas en el micro:bit: una lectura rara suelta no cuenta. |
+| La micro:bit va de pie y su brújula de serie solo va bien en horizontal | **Brújula vectorial**: la gravedad (acelerómetro) dice qué es vertical; el campo magnético se proyecta en el plano horizontal y el rumbo es su ángulo (`atan2`). |
+| Los imanes de los motores desvían la brújula | Al girar, el campo dibuja un **círculo descentrado**: se mide (mínimos y máximos) y se resta su centro. |
+| Según el montaje, el ángulo puede crecer hacia el otro lado | La app compara con las ruedas y, si van al revés dos veces seguidas, **invierte el sentido** sola. |
+| Las ruedas patinan y las pilas cambian la velocidad | **Calibración automática por mínimos cuadrados**: yendo recto hacia algo, la pendiente de la recta distancia–tiempo es su velocidad real; girando, la de rumbo–tiempo es su giro real. |
+| Contar solo con las ruedas se desvía; la brújula tiene ruido y retraso | **Filtro complementario**: rumbo = predicción de las ruedas + α·(brújula − predicción). Un salto suelto de la brújula se ignora; si insiste, se acepta (alguien giró el coche con la mano). |
+| Un mapa con medidas ruidosas | **Mapa de ocupación con log-probabilidades**: cada medida resta donde el sonido pasó libre y suma donde rebotó. Lo que se ve muchas veces se queda; lo falso se borra solo. |
+
+Límites: solo hay un sensor de distancia (mira al frente en un cono de unos 18°) y el Maqueen Lite no tiene contadores de vueltas en las ruedas, así que la posición es una estimación que se va desviando poco a poco. Cada Radar 360° vuelve a dejarlo todo fino.
+
+---
+
+## 8. Creador Web (`creador-web.html`)
 
 Un editor para crear páginas web con HTML, CSS y JavaScript que funciona entero en el navegador, también en un solo archivo. Se abre igual que la app (GitHub Pages, `localhost` o haciendo doble clic).
 
@@ -168,7 +218,7 @@ Un editor para crear páginas web con HTML, CSS y JavaScript que funciona entero
 
 ---
 
-## 8. Autoría y licencia
+## 9. Autoría y licencia
 
 © 2026 **Adrián Bellamy Encinas** · contacto: [losbellamy4@gmail.com](mailto:losbellamy4@gmail.com)
 
