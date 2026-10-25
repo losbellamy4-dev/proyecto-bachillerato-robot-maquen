@@ -821,6 +821,19 @@ body.app-in .reveal { opacity: 1; transform: none; }
 .log li { display: flex; gap: 8px; }
 .log time { font-family: var(--mono); opacity: .7; flex: none; }
 
+.auto-warn { display: flex; gap: 12px; padding: 13px 14px; border-color: rgb(var(--warn) / .45); background: rgb(var(--warn) / .08); }
+.auto-warn b { display: block; font-size: 14px; margin: 1px 0 3px; }
+.auto-warn p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.order-form { display: flex; gap: 8px; }
+.order-form input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--faint); color: var(--text); font: 14px var(--font); }
+.order-form input:focus { outline: 2px solid rgb(var(--a) / .6); outline-offset: 1px; }
+.order-form .btn-s { height: 40px; color: var(--on-a); background: rgb(var(--a)); border-color: transparent; }
+.order-examples { display: flex; flex-wrap: wrap; gap: 6px; }
+.order-examples button { height: 30px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--faint); color: var(--muted); font-size: 12px; font-weight: 600; }
+.order-examples button:active { transform: scale(.96); }
+.order-plan { margin: 0; padding: 0 0 0 20px; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.order-plan li.on { color: rgb(var(--a)); font-weight: 700; }
+.order-plan li.done { text-decoration: line-through; opacity: .6; }
 .auto-bar {
   position: fixed; z-index: 51; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%);
   width: min(calc(100% - 24px), 520px); display: flex; align-items: center; gap: 6px; padding: 7px;
@@ -1134,6 +1147,10 @@ body.app-in .reveal { opacity: 1; transform: none; }
       <button data-mode="radar"><svg class="ic"><use href="#i-radar"/></svg>Radar 360°</button>
     </nav>
     <p class="mode-hint" id="modeHint"></p>
+    <div class="auto-warn card" id="autoWarn" hidden role="alert">
+      <span class="notice-ic"><svg class="ic"><use href="#i-alert"/></svg></span>
+      <div><b>Tu micro:bit tiene el programa ANTIGUO</b><p>El mando y la voz básica funcionan, pero el radar, el mapa, los modos automáticos y los giros por grados necesitan el programa nuevo. Cárgalo y vuelve a conectar.</p><button class="btn-s" id="autoWarnHow">Cómo cargarlo</button></div>
+    </div>
 
     <div class="auto-grid">
       <section class="card map-card">
@@ -1182,10 +1199,9 @@ body.app-in .reveal { opacity: 1; transform: none; }
           <div class="duo"><span class="level"><i id="tLevel"></i></span><p class="sub" id="tTilt" style="margin:0">—</p></div>
         </div>
         <div class="tile card">
-          <h4>Luz · sonido · temperatura</h4>
+          <h4>Luz · temperatura</h4>
           <p class="sub" id="tEnv" style="margin-top:0">—</p>
           <div class="meter" id="tLightBar"><i></i></div>
-          <div class="meter" id="tSoundBar"><i></i></div>
         </div>
         <div class="tile card wide">
           <h4>Lo que ha aprendido sola (calibración automática)</h4>
@@ -1197,7 +1213,25 @@ body.app-in .reveal { opacity: 1; transform: none; }
     <section class="card auto-opts">
       <div class="voice">
         <button class="voice-btn" id="voiceBtn" aria-pressed="false" aria-label="Órdenes de voz"><svg class="ic"><use href="#i-mic"/></svg></button>
-        <div class="voice-text"><b>Órdenes de voz</b><small id="voiceInfo">Toca el micrófono y di: «adelante», «para», «izquierda», «piloto automático», «sigue la línea», «crucero», «radar», «luces», «pita», «más rápido».</small></div>
+        <div class="voice-text"><b>Órdenes de voz con combos</b><small id="voiceInfo">Toca el micrófono y di, por ejemplo: «adelante 10 segundos», «adelante derecha durante 5 segundos», «gira a la izquierda 90 grados», «avanza 50 centímetros y luego media vuelta», «haz un cuadrado», «para».</small></div>
+      </div>
+      <form class="order-form" id="orderForm" autocomplete="off">
+        <input id="orderInput" type="text" enterkeyhint="go" placeholder="O escribe una orden: adelante 3 segundos y luego gira a la derecha" aria-label="Escribe una orden">
+        <button class="btn-s" type="submit">Hacer</button>
+      </form>
+      <div class="order-examples" id="orderExamples" aria-label="Ejemplos">
+        <button type="button">adelante 3 segundos</button>
+        <button type="button">adelante derecha durante 4 segundos</button>
+        <button type="button">gira a la izquierda 90 grados</button>
+        <button type="button">avanza 40 centímetros y luego media vuelta</button>
+        <button type="button">haz un cuadrado</button>
+        <button type="button">zigzag</button>
+        <button type="button">baila</button>
+      </div>
+      <ol class="order-plan" id="orderPlan" hidden></ol>
+      <div class="opt-row">
+        <div><b>Respuesta hablada</b><small>La app te dice en voz alta lo que va a hacer el coche.</small></div>
+        <button class="switch" id="talkSw" role="switch" aria-checked="true" aria-label="Respuesta hablada"><i></i></button>
       </div>
       <div class="opt-row">
         <div><b>Luces automáticas</b><small>Se encienden solas cuando hay poca luz (sensor de luz del micro:bit).</small></div>
@@ -2225,6 +2259,7 @@ const Help = (() => {
     bt: ['perm'],
     perm: ['perm'],
     norx: ['program', 'pairing'],
+    old: ['program'],
     sendfail: ['pairing', 'forget'],
   };
 
@@ -2248,7 +2283,7 @@ const Help = (() => {
         : bt === false ? { s: 'bad', t: 'Bluetooth apagado o sin permiso', p: 'Enciende el Bluetooth y, en Android, también la ubicación.' }
         : { id: 'perm', t: 'Bluetooth y ubicación encendidos', p: 'En Android, Chrome necesita el Bluetooth y la ubicación activados.' },
       { id: 'pairing', t: 'Programa con «No Pairing Required»', p: 'Es la causa más común. En MakeCode: rueda dentada ⚙ → Configuración del proyecto → «No Pairing Required: Anyone can connect via Bluetooth» → Guardar, y vuelve a Descargar el programa al micro:bit. Con el ajuste por defecto el micro:bit ignora a los móviles que no estén emparejados.' },
-      { id: 'program', t: 'El micro:bit tiene el programa nuevo', p: 'Al encenderlo debe salir en su pantalla el símbolo de Bluetooth. Si sale otra cosa, vuelve a descargarle el programa del README (necesita las extensiones bluetooth y maqueen, y ninguna de radio).' },
+      { id: 'program', t: 'El micro:bit tiene el programa nuevo', p: 'En MakeCode: Importar → Importar URL → https://github.com/losbellamy4-dev/proyecto-bachillerato-robot-maquen → Descargar. O en tu proyecto: extensiones «bluetooth» y «datalogger», pega el código nuevo en JavaScript y Descargar. Si MakeCode marca algún error en rojo, no se ha cargado: la micro:bit sigue con el antiguo.' },
       { id: 'forget', t: 'Olvida el micro:bit en el móvil', p: 'Si alguna vez lo emparejaste en Ajustes → Bluetooth, tócalo y elige «Olvidar» o «Desvincular». No lo emparejes desde ahí: conéctalo solo desde esta app.' },
       { id: 'other', t: 'Nadie más conectado al micro:bit', p: 'Solo admite una conexión. Cierra la app micro:bit o MakeCode en otros móviles, tablets u ordenadores.' },
       { id: 'perm', t: 'Permisos de Chrome (Android)', p: 'Ajustes → Aplicaciones → Chrome → Permisos: permite «Dispositivos cercanos» y «Ubicación».' },
@@ -2415,6 +2450,9 @@ let prevState = 'disconnected';
 let sendErrorShown = false;     // el aviso de "no recibe comandos", una vez por conexión
 let heardBack = false;          // ¿ha contestado algo el micro:bit desde que se conectó?
 let heardTimer = 0;
+let progVersion = null;         // versión del programa del micro:bit (null = aún no se sabe, 0 = antiguo)
+let versionTimer = 0;
+let cancelOrdersHook = null;    // lo rellena el módulo de órdenes (sección 12)
 const extrasState = { luces: false, seguridad: false };
 
 // --- Instancia del Bluetooth con sus "manejadores" de eventos ---
@@ -2431,7 +2469,11 @@ const ble = new MicrobitUART({
       setExtra('luces', false); setExtra('seguridad', false);
       ble.send('parar');
       ble.send('vel' + speedValue());
+      ble.send('version');                                // el programa nuevo contesta "V3"
       lastVelSent = speedValue();
+      progVersion = null;
+      clearTimeout(versionTimer);
+      versionTimer = setTimeout(() => { if (progVersion === null && ble.connected && heardBack) { progVersion = 0; AutoUI.oldProgram(); } }, 3500);
       Toast.show({ type: 'ok', title: info.reconnected ? 'Reconectado' : '¡Conectado!', text: info.name || 'BBC micro:bit' });
       AutoUI.connected();
       // El programa del micro:bit contesta "listo" al primer comando. Si no llega nada,
@@ -2448,6 +2490,7 @@ const ble = new MicrobitUART({
     }
     if (state === 'disconnected') {
       clearTimeout(heardTimer);
+      clearTimeout(versionTimer);
       if (prevState !== 'disconnected') AutoUI.disconnected();
       releaseAll(false);
       if (info.reason === 'lost') {
@@ -2571,6 +2614,7 @@ function setMove(cmd, force = false) {
 }
 
 function pressDir(btn, id) {
+  if (cancelOrdersHook) cancelOrdersHook();          // tocar el mando cancela un combo en marcha
   held.set(id, { btn, cmd: btn.dataset.cmd });
   btn.classList.add('is-pressed');
   Haptics.pulse(12);
@@ -2585,6 +2629,7 @@ function releaseDir(id) {
   setMove(rest.length ? rest[rest.length - 1].cmd : 'parar');
 }
 function releaseAll(sendStop = true) {
+  if (cancelOrdersHook) cancelOrdersHook();
   held.forEach(h => h.btn.classList.remove('is-pressed'));
   held.clear();
   ui.pad.dataset.moving = '0';
@@ -2930,7 +2975,8 @@ const Auto = (() => {
       emit('S');
       return true;
     }
-    if (tag === 'M' && /^(manual|explorar|carril|crucero|radar)$/.test(body)) {
+    if (tag === 'V' && /^\d+$/.test(body)) { progVersion = +body; emit('V'); return true; }
+    if (tag === 'M' && /^(manual|explorar|carril|crucero|radar|giro|avance)$/.test(body)) {
       if (st.mode === 'radar' && body !== 'radar') radarDone();
       st.mode = body; emit('M'); return true;
     }
@@ -3103,58 +3149,317 @@ const MapView = (() => {
   };
 })();
 
+/* --- Órdenes con combos (por voz o escritas) ---
+   Entiende frases como:
+     «adelante 10 segundos» · «atrás medio segundo» · «avanza 50 centímetros»
+     «adelante derecha durante 10 segundos» (curva) · «gira a la izquierda 90 grados»
+     «media vuelta» · «da dos vueltas» · «adelante 2 segundos y luego gira a la derecha»
+     «haz un cuadrado» · «haz un círculo» · «zigzag» · «baila» · «3 veces adelante 1 segundo»
+     «piloto automático» · «sigue la línea» · «crucero» · «radar» · «luces» · «pita»
+     «más rápido» · «más despacio» · «para»
+   y contesta en voz alta lo que va a hacer («Voy a girar a la derecha durante
+   10 segundos avanzando»). Con el programa nuevo del micro:bit los giros por
+   grados se miden con la brújula y los centímetros con el ultrasonido; con el
+   antiguo se calculan por tiempo. */
+const Orders = (() => {
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[¿?¡!.;:]/g, ' ').replace(/\s+/g, ' ').trim();
+  const NUM = {
+    cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
+    once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19,
+    veinte: 20, veintiuno: 21, veintiun: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26,
+    veintisiete: 27, veintiocho: 28, veintinueve: 29, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70,
+    ochenta: 80, noventa: 90, cien: 100, ciento: 100, doscientos: 200, trescientos: 300, cuatrocientos: 400, quinientos: 500,
+  };
+  // «treinta y cinco» → 35 · «ciento ochenta» → 180 · «dos y medio» → 2.5
+  function words2num(t) {
+    const w = t.split(' '), out = [];
+    let acc = null;
+    const flush = () => { if (acc !== null) { out.push(String(acc)); acc = null; } };
+    for (let i = 0; i < w.length; i++) {
+      const x = w[i];
+      if (x in NUM) {
+        const v = NUM[x];
+        if (acc !== null && acc >= 20 && acc < 100 && acc % 10 === 0 && v < 10) acc += v;
+        else if (acc !== null && acc >= 100 && acc % 100 === 0 && v < 100) acc += v;
+        else { flush(); acc = v; }
+      } else if (x === 'y' && acc !== null && w[i + 1] === 'medio') { acc += 0.5; i++; }
+      else if (x === 'y' && acc !== null && acc >= 20 && acc % 10 === 0 && (w[i + 1] in NUM) && NUM[w[i + 1]] < 10) { /* «treinta y …» */ }
+      else { flush(); out.push(x); }
+    }
+    flush();
+    return out.join(' ');
+  }
+  function prep(text) {
+    let t = ' ' + norm(text) + ' ';
+    t = t.replace(/ (\d+),(\d+) /g, ' $1.$2 ')
+      .replace(/ un cuarto de vuelta /g, ' 90 grados ').replace(/ media vuelta /g, ' 180 grados ').replace(/ (una )?vuelta completa /g, ' 360 grados ')
+      .replace(/ medio segundo /g, ' 0.5 segundos ').replace(/ medio minuto /g, ' 30 segundos ');
+    t = ' ' + words2num(t.trim()) + ' ';
+    t = t.replace(/ para (adelante|delante|atras|la izquierda|la derecha) /g, ' $1 ');     // «ve para adelante» no es «para»
+    t = t.replace(/ (\d+(?:\.\d+)?) vueltas? /g, (m, n) => ` ${n * 360} grados `).replace(/ (da|dar|haz|hacer) (la )?vuelta /g, ' gira 360 grados ');
+    return t.trim();
+  }
+
+  const RX = {
+    stop: /\b(para|parar|parate|alto|stop|frena|quieto|detente|basta|cancela)\b/,
+    fwd: /\b(adelante|delante|avanza|avanzar|avance|recto|palante)\b/,
+    back: /\b(atras|retrocede|retroceder|retrocediendo|reversa|marcha atras)\b/,
+    left: /\bizquierda\b/, right: /\bderecha\b/,
+    turn: /\b(gira|girar|gire|giro|rota|rotar|voltea|gira sobre si mismo)\b/,
+    fast: /\b(rapido|deprisa|a tope)\b/, slow: /\b(despacio|lento|suave)\b/,
+  };
+  const qty = (t, re) => { const m = t.match(re); return m ? parseFloat(m[1]) : null; };
+  const SPEC = {
+    secs: /(\d+(?:\.\d+)?) ?(segundos?|seg|s)\b/, mins: /(\d+(?:\.\d+)?) ?(minutos?|min)\b/, deg: /(\d+(?:\.\d+)?) ?(grados?|º|°)/,
+    cm: /(\d+(?:\.\d+)?) ?(centimetros?|cm)\b/, m: /(\d+(?:\.\d+)?) ?(metros?|m)\b/, times: /(\d+) ?veces\b/,
+  };
+
+  // Una orden suelta → lista de pasos.
+  function parseOne(t) {
+    const dir = RX.left.test(t) ? -1 : RX.right.test(t) ? 1 : 0;
+    const fwd = RX.fwd.test(t), back = RX.back.test(t), turn = RX.turn.test(t);
+    let ms = null;
+    const secs = qty(t, SPEC.secs), mins = qty(t, SPEC.mins);
+    if (secs !== null) ms = secs * 1000; else if (mins !== null) ms = mins * 60000;
+    const deg = qty(t, SPEC.deg);
+    let cm = qty(t, SPEC.cm); const met = qty(t, SPEC.m);
+    if (cm === null && met !== null) cm = met * 100;
+    const spd = RX.fast.test(t) && !/mas rapido/.test(t) ? 90 : RX.slow.test(t) && !/mas despacio/.test(t) ? 35 : null;
+    const reps = clamp(qty(t, SPEC.times) || 1, 1, 10);
+    let steps = null;
+
+    if (/\b(cuadrado)\b/.test(t)) steps = [{ say: 'Voy a hacer un cuadrado' }, ...Array.from({ length: 4 }, () => [mv(1, 1, { ms: 1500 }), pivot(1, 90)]).flat()];
+    else if (/\b(triangulo)\b/.test(t)) steps = [{ say: 'Voy a hacer un triángulo' }, ...Array.from({ length: 3 }, () => [mv(1, 1, { ms: 1500 }), pivot(1, 120)]).flat()];
+    else if (/\b(circulo|redondel)\b/.test(t)) steps = [{ say: 'Voy a hacer un círculo' }, curveTurn(dir || 1, 360)];
+    else if (/\b(ocho)\b/.test(t) && !secs && !deg) steps = [{ say: 'Voy a hacer un ocho' }, curveTurn(1, 360), curveTurn(-1, 360)];
+    else if (/\b(zigzag|zig zag)\b/.test(t)) steps = [{ say: 'Zigzag' }, ...Array.from({ length: 3 }, () => [curve(1, -1, 800), curve(1, 1, 800)]).flat()];
+    else if (/\b(baila|bailar|baile)\b/.test(t)) steps = [{ say: '¡A bailar!' }, pivot(-1, 45), pivot(1, 90), pivot(-1, 45), { kind: 'cmd', cmd: 'bocina' }, pivot(1, 360), { kind: 'cmd', cmd: 'bocina' }];
+    else if (/\b(piloto automatico|autopiloto|automatico|explora|explorar|conduce solo)\b/.test(t)) steps = [{ kind: 'mode', mode: 'explorar', say: 'Activo el piloto automático' }];
+    else if (/\b(sigue la linea|linea|carril)\b/.test(t)) steps = [{ kind: 'mode', mode: 'carril', say: 'Sigo la línea' }];
+    else if (/\b(crucero|sigueme)\b/.test(t)) steps = [{ kind: 'mode', mode: 'crucero', say: 'Activo el control de crucero' }];
+    else if (/\b(radar|escanea|escanear|haz un mapa)\b/.test(t)) steps = [{ kind: 'mode', mode: 'radar', say: 'Hago un radar de 360 grados' }];
+    else if (/\b(mas rapido|acelera)\b/.test(t)) steps = [{ kind: 'speed', delta: 20 }];
+    else if (/\b(mas despacio|mas lento|frena un poco)\b/.test(t)) steps = [{ kind: 'speed', delta: -20 }];
+    else if (/\b(luces|luz|faros)\b/.test(t)) steps = [{ kind: 'cmd', cmd: 'luces', say: 'Luces' }];
+    else if (/\b(pita|pitar|bocina|claxon)\b/.test(t)) steps = [{ kind: 'cmd', cmd: 'bocina' }];
+    else if (fwd || back) {
+      const s = back ? -1 : 1;
+      if (dir) steps = [deg !== null ? curveTurn(dir, deg, s) : curve(s, dir, ms ?? 2000, spd)];           // curva
+      else steps = [mv(s, s, cm !== null ? { cm: cm * s } : { ms: ms ?? (back ? 1200 : 1500) }, spd)];     // recto
+    } else if (dir || turn || deg !== null) {
+      const d = dir || 1;
+      if (deg !== null) steps = [pivot(d, deg)];
+      else if (ms !== null) steps = [mv(d, -d, { ms }, spd)];
+      else if (turn) steps = [pivot(d, 90)];
+      else steps = [mv(d, -d, { ms: 450 }, spd)];                                            // «derecha» a secas: un toque
+    } else if (RX.stop.test(t)) steps = [{ kind: 'stop' }];
+    if (!steps) return null;
+    if (reps > 1) { const one = steps.filter(x => x.kind); steps = [{ say: `${reps} veces` }, ...Array.from({ length: reps }, () => one.map(x => ({ ...x }))).flat()]; }
+    return steps;
+  }
+  const fmtS = ms => { const s = ms / 1000; return s === 0.5 ? 'medio segundo' : `${s % 1 ? s.toLocaleString('es-ES', { maximumFractionDigits: 1 }) : s} segundo${s === 1 ? '' : 's'}`; };
+  const side = d => (d < 0 ? 'izquierda' : 'derecha');
+  function mv(l, r, { ms = null, cm = null }, spd = null) {
+    let say;
+    if (l === r) say = cm !== null ? `${l > 0 ? 'Avanzo' : 'Retrocedo'} ${Math.abs(Math.round(cm))} centímetros` : `${l > 0 ? 'Avanzo' : 'Retrocedo'} durante ${fmtS(ms)}`;
+    else say = `Giro a la ${side(l > r ? 1 : -1)} durante ${fmtS(ms)}`;
+    return { kind: 'move', l, r, ms, cm, spd, say };
+  }
+  function curve(s, d, ms, spd = null) {
+    const l = d > 0 ? 1 : 0.35, r = d > 0 ? 0.35 : 1;
+    return { kind: 'move', l: l * s, r: r * s, ms, spd, say: `Voy a girar a la ${side(d)} durante ${fmtS(ms)} ${s > 0 ? 'avanzando' : 'retrocediendo'}` };
+  }
+  // Curva hasta girar unos grados (tiempo calculado con lo que ha aprendido el coche)
+  function curveTurn(d, deg, s = 1) {
+    const st = curve(s, d, 1000);
+    st.curveDeg = deg;
+    st.say = `Voy a girar ${deg} grados a la ${side(d)} ${s > 0 ? 'avanzando' : 'retrocediendo'}`;
+    return st;
+  }
+  function pivot(d, deg) { return { kind: 'turn', deg: d * deg, say: `Giro ${deg} grados a la ${side(d)}` }; }
+
+  // Frase completa → pasos (separa por «y luego», «después», comas…)
+  function parse(text) {
+    const t = prep(text);
+    if (!t) return [];
+    const moving = RX.fwd.test(t) || RX.back.test(t) || RX.left.test(t) || RX.right.test(t) || RX.turn.test(t);
+    if (RX.stop.test(t) && !moving) return [{ kind: 'stop', say: 'Paro' }];
+    const parts = t.split(/,|\by luego\b|\by despues\b|\bluego\b|\bdespues\b|\bentonces\b|\by por ultimo\b|\by tambien\b/).map(x => x.trim()).filter(Boolean);
+    const out = [];
+    for (const p of parts) {
+      // «adelante 2 segundos y gira a la derecha 90 grados»: dos órdenes con su cantidad cada una
+      const halves = p.split(/\by\b/).map(x => x.trim()).filter(Boolean);
+      const sub = halves.length > 1 && halves.every(h => /\d/.test(h) && (RX.fwd.test(h) || RX.back.test(h) || RX.turn.test(h) || RX.left.test(h) || RX.right.test(h))) ? halves : [p];
+      for (const h of sub) { const st = parseOne(h); if (st) out.push(...st); }
+    }
+    return out;
+  }
+
+  /* --- Ejecutar --- */
+  let token = 0, waitDone = null, current = [];
+  const planEl = $('#orderPlan');
+  const sleepC = (ms, my) => new Promise(res => { const t0 = setTimeout(res, ms); const iv = setInterval(() => { if (my !== token) { clearTimeout(t0); clearInterval(iv); res(); } }, 50); setTimeout(() => clearInterval(iv), ms + 60); });
+  const untilDone = (ms, my) => new Promise(res => {
+    const t0 = setTimeout(fin, ms);
+    const iv = setInterval(() => { if (my !== token) fin(); }, 50);
+    function fin() { clearTimeout(t0); clearInterval(iv); waitDone = null; res(); }
+    waitDone = fin;
+  });
+  const speed = st => clamp(st.spd ?? (speedValue() || 60), 20, 100);
+  const newProg = () => progVersion >= 3;
+
+  async function exec(st, my) {
+    const cal = Auto.cal;
+    if (st.kind === 'stop') { send('parar'); return; }
+    if (st.kind === 'mode') { AutoUI.setMode(st.mode); return; }
+    if (st.kind === 'cmd') { if (st.cmd === 'luces') ui.lights.click(); else if (st.cmd === 'bocina') ui.horn.click(); else send(st.cmd); await sleepC(400, my); return; }
+    if (st.kind === 'speed') { AutoUI.speedBy(st.delta); Speech.say(`Velocidad ${speedValue()}`); return; }
+    if (!ble.connected) { nudgeConnect(); cancel(); return; }
+    if (st.kind === 'turn') {
+      const T = 45, deg = st.deg, ms = Math.round(Math.abs(deg) / Math.max(cal.kw * T, 20) * 1000);
+      if (newProg()) { send(`g${Math.round(deg)},${clamp(ms, 100, 20000)}`); await untilDone(clamp(ms * 3 + 2500, 2000, 25000), my); }
+      else { send(deg > 0 ? 'derecha' : 'izquierda'); await sleepC(ms, my); send('parar', { quiet: true }); }
+      await sleepC(200, my);
+      return;
+    }
+    if (st.kind === 'move') {
+      const v = speed(st);
+      let ms = st.ms;
+      if (st.curveDeg) ms = Math.round(st.curveDeg / Math.max(cal.kw * v * Math.abs(st.l - st.r) / 2, 5) * 1000);
+      if (st.cm !== null && st.cm !== undefined) {
+        ms = Math.round(Math.abs(st.cm) / Math.max(cal.kv * v, 2) * 1000);
+        if (newProg()) { send(`vel${v}`, { quiet: true }); send(`a${Math.round(st.cm)},${clamp(ms, 100, 60000)}`); await untilDone(clamp(ms * 2 + 2500, 2000, 65000), my); await sleepC(200, my); return; }
+      }
+      ms = clamp(ms, 100, 120000);
+      const L = Math.round(st.l * v), R = Math.round(st.r * v);
+      if (newProg()) send(`m${L},${R}`);
+      else if (L === R) send(L > 0 ? 'avanzar' : 'atras');
+      else if (L === -R) send(L > 0 ? 'derecha' : 'izquierda');
+      else {
+        // Programa antiguo: la curva se hace alternando recto y giro (como un intermitente)
+        const t0 = performance.now(), straight = L + R > 0 ? 'avanzar' : 'atras', turnCmd = (L > R) === (L + R > 0) ? 'derecha' : 'izquierda';
+        while (my === token && performance.now() - t0 < ms) { send(straight, { quiet: true }); await sleepC(260, my); if (my !== token) break; send(turnCmd, { quiet: true }); await sleepC(140, my); }
+        send('parar', { quiet: true });
+        return;
+      }
+      await sleepC(ms, my);
+      send('parar', { quiet: true });
+      await sleepC(150, my);
+    }
+  }
+
+  function renderPlan(i) {
+    planEl.innerHTML = '';
+    current.filter(s => s.say || s.kind).forEach((s, k) => {
+      if (!s.kind) return;
+      const li = document.createElement('li');
+      li.textContent = s.say || (s.kind === 'speed' ? `Velocidad ${s.delta > 0 ? '+' : ''}${s.delta}` : s.kind === 'cmd' ? s.cmd : s.mode || '');
+      if (current.indexOf(s) === i) li.className = 'on';
+      if (current.indexOf(s) < i) li.className = 'done';
+      planEl.append(li);
+    });
+    planEl.hidden = !planEl.children.length;
+  }
+
+  async function run(text) {
+    const plan = parse(text);
+    if (!plan.length) { Speech.say('No te he entendido'); return false; }
+    if (plan.length === 1 && plan[0].kind === 'stop') { cancel(); AutoUI.stop(); Speech.say('Paro'); return true; }
+    cancel();
+    const my = ++token;
+    current = plan;
+    const intro = plan[0].kind ? null : plan[0].say;
+    if (intro) Speech.say(intro);
+    for (let i = 0; i < plan.length; i++) {
+      const st = plan[i];
+      if (my !== token) return true;
+      if (!st.kind) continue;
+      renderPlan(i);
+      if (!intro && st.say) Speech.say(st.say);
+      await exec(st, my);
+    }
+    if (my === token) { renderPlan(plan.length); token++; }
+    return true;
+  }
+  function cancel() { token++; if (waitDone) waitDone(); }
+  Auto.on(what => { if (what === 'E:hecho' && waitDone) waitDone(); });
+  return { parse, run, cancel };
+})();
+
+/* --- Voz de la app (síntesis de voz del navegador) --- */
+const Speech = (() => {
+  const synth = window.speechSynthesis;
+  let on = true, speakingUntil = 0;
+  try { on = localStorage.getItem('sv-habla') !== '0'; } catch (e) { /* nada */ }
+  function say(text) {
+    if (!on || !synth || !text) return;
+    try {
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'es-ES'; u.rate = 1.05;
+      const v = synth.getVoices().find(x => /^es[-_]ES/i.test(x.lang)) || synth.getVoices().find(x => /^es/i.test(x.lang));
+      if (v) u.voice = v;
+      speakingUntil = performance.now() + 600 + text.length * 90;      // mientras habla, el micrófono no escucha su propia voz
+      u.onend = () => { speakingUntil = performance.now() + 700; };
+      synth.speak(u);
+    } catch (e) { /* sin voz */ }
+  }
+  return {
+    say,
+    get busy() { return performance.now() < speakingUntil || (synth && synth.speaking); },
+    get on() { return on; },
+    set on(v) { on = v; try { localStorage.setItem('sv-habla', v ? '1' : '0'); } catch (e) { /* nada */ } if (!v && synth) synth.cancel(); },
+  };
+})();
+
 /* --- Órdenes de voz (micrófono del móvil, reconocimiento de Chrome) --- */
 const Voice = (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const btns = [$('#voiceBtn'), $('#voiceBtn2')], info = $('#voiceInfo');
-  let rec = null, on = false, pulseTimer = 0;
-  const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  // Mueve un rato y para (con la voz hay retraso: así nunca se queda andando sin control).
-  const pulse = (cmd, ms) => { clearTimeout(pulseTimer); send(cmd); pulseTimer = setTimeout(() => send('parar', { quiet: true }), ms); };
-  const RULES = [
-    [/\b(alto|stop|frena|quieto|detente|parate|parar)\b|^\s*para\s*$/, 'Parar', () => { clearTimeout(pulseTimer); AutoUI.stop(); }],
-    [/\b(piloto automatico|autopiloto|automatico|explora|explorar|conduce solo)\b/, 'Piloto automático', () => AutoUI.setMode('explorar')],
-    [/\b(sigue la linea|linea|carril)\b/, 'Seguir la línea', () => AutoUI.setMode('carril')],
-    [/\b(crucero|sigueme)\b/, 'Crucero', () => AutoUI.setMode('crucero')],
-    [/\b(radar|escanea|escanear|mapa)\b/, 'Radar 360°', () => AutoUI.setMode('radar')],
-    [/\b(mas rapido|acelera|rapido)\b/, 'Más rápido', () => AutoUI.speedBy(20)],
-    [/\b(mas despacio|despacio|lento|frena un poco)\b/, 'Más despacio', () => AutoUI.speedBy(-20)],
-    [/\b(adelante|avanza|avanzar|recto)\b/, 'Adelante', () => pulse('avanzar', 1500)],
-    [/\b(atras|retrocede|marcha atras)\b/, 'Atrás', () => pulse('atras', 1200)],
-    [/\b(izquierda)\b/, 'Izquierda', () => pulse('izquierda', 450)],
-    [/\b(derecha)\b/, 'Derecha', () => pulse('derecha', 450)],
-    [/\b(luces|luz|faros)\b/, 'Luces', () => ui.lights.click()],
-    [/\b(pita|pitar|bocina|claxon)\b/, 'Bocina', () => ui.horn.click()],
-  ];
+  let rec = null, on = false;
   function heard(text) {
-    const t = norm(text);
-    const rule = RULES.find(([re]) => re.test(t));
     info.innerHTML = '';
     const b = document.createElement('span');
     b.className = 'voice-heard';
     b.textContent = `«${text.trim()}»`;
-    info.append(b, document.createTextNode(rule ? ` → ${rule[1]}` : ' → no la entiendo'));
-    if (rule) { Haptics.pulse(10); rule[2](); }
+    const plan = Orders.parse(text).filter(s => s.kind);
+    info.append(b, document.createTextNode(plan.length ? ` → ${plan.length === 1 ? (plan[0].say || 'hecho') : plan.length + ' pasos'}` : ' → no la entiendo'));
+    Haptics.pulse(10);
+    Orders.run(text);
   }
   function setOn(v) {
     on = v;
     btns.forEach(b => b.setAttribute('aria-pressed', String(v)));
   }
   function start() {
-    if (!SR) { Toast.show({ type: 'warn', title: 'Sin reconocimiento de voz', text: 'Este navegador no lo tiene. Usa Chrome en Android o en el ordenador.' }); return; }
+    if (!SR) { Toast.show({ type: 'warn', title: 'Sin reconocimiento de voz', text: 'Este navegador no lo tiene. Usa Chrome en Android o en el ordenador, o escribe la orden.' }); return; }
     rec = new SR();
     rec.lang = 'es-ES'; rec.continuous = true; rec.interimResults = false;
-    rec.onresult = e => { const r = e.results[e.results.length - 1]; if (r.isFinal) heard(r[0].transcript); };
+    rec.onresult = e => {
+      const r = e.results[e.results.length - 1];
+      if (!r.isFinal || Speech.busy) return;           // no se hace caso a sí misma
+      heard(r[0].transcript);
+    };
     rec.onerror = e => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { setOn(false); Toast.show({ type: 'warn', title: 'Sin permiso para el micrófono', text: 'Permite el micrófono a esta página en Chrome.' }); }
     };
     rec.onend = () => { if (on) setTimeout(() => { try { rec.start(); } catch (e) { /* ya estaba */ } }, 250); };
-    try { rec.start(); setOn(true); info.textContent = 'Escuchando… di una orden.'; } catch (e) { setOn(false); }
+    try { rec.start(); setOn(true); info.textContent = 'Escuchando… di una orden (por ejemplo «adelante 3 segundos y luego gira a la derecha 90 grados»).'; } catch (e) { setOn(false); }
   }
-  function stop() { setOn(false); clearTimeout(pulseTimer); try { rec && rec.stop(); } catch (e) { /* nada */ } }
+  function stop() { setOn(false); Orders.cancel(); try { rec && rec.stop(); } catch (e) { /* nada */ } }
   btns.forEach(b => b.addEventListener('click', () => { Haptics.pulse(10); on ? stop() : start(); }));
+  // Escribir la orden (si no hay micrófono o para probar)
+  $('#orderForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = $('#orderInput').value.trim();
+    if (v) heard(v);
+  });
+  $$('#orderExamples button').forEach(b => b.addEventListener('click', () => { $('#orderInput').value = b.textContent; heard(b.textContent); }));
+  $('#talkSw').setAttribute('aria-checked', String(Speech.on));
+  $('#talkSw').addEventListener('click', () => { Speech.on = !Speech.on; $('#talkSw').setAttribute('aria-checked', String(Speech.on)); if (Speech.on) Speech.say('Te contesto en voz alta'); });
   return { stop, heard };
 })();
+cancelOrdersHook = () => Orders.cancel();
 
 /* --- Pantalla del autopiloto --- */
 const AutoUI = (() => {
@@ -3168,11 +3473,11 @@ const AutoUI = (() => {
   };
   const EVENTS = {
     freno: ['warn', 'Frenada de emergencia'], choque: ['error', 'Choque detectado: parado'], obstaculo: ['info', 'Obstáculo: lo esquiva'],
-    borde: ['warn', 'Borde o línea negra: marcha atrás'], atasco: ['warn', 'Atascado: marcha atrás'], palmada: ['info', 'Palmada: parado'],
+    borde: ['warn', 'Borde o línea negra: marcha atrás'], atasco: ['warn', 'Atascado: marcha atrás'],
     radar: ['ok', 'Radar terminado: mira el mapa'], luces1: ['info', 'Luces encendidas (poca luz)'], luces0: ['info', 'Luces apagadas'],
     brujula_ok: ['ok', 'Brújula calibrada: empieza el mapa'],
   };
-  const TOAST_EVENTS = new Set(['freno', 'choque', 'palmada', 'radar']);
+  const TOAST_EVENTS = new Set(['freno', 'choque', 'radar']);
   let open = false, pending = null, uiRaf = 0;
 
   const fmt = (n, d = 0) => n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -3189,19 +3494,26 @@ const AutoUI = (() => {
   }
 
   function renderModes() {
-    const m = pending || Auto.st.mode;
+    let m = pending || Auto.st.mode;
+    if (!MODE_HINT[m]) m = 'manual';                   // giro / avance de los combos de voz
     $$('#modes button').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.classList.toggle('wait', b.dataset.mode === pending); });
     $('#modeHint').textContent = MODE_HINT[m];
   }
   function setMode(m) {
     if (!ble.connected) { nudgeConnect(); return; }
     if (m === 'manual') { stop(); return; }
+    if (progVersion === 0) { oldProgram(true); return; }
     if (!MODE_HINT[m]) return;
     ble.send('tele1');
     send(m === 'radar' ? 'radar' : 'modo:' + m);
     pending = m; renderModes();
     setTimeout(() => { if (pending === m) { pending = null; renderModes(); } }, 2500);
     log('Modo: ' + $(`#modes [data-mode="${m}"]`).textContent);
+  }
+  // El micro:bit no contestó a "version": tiene el programa antiguo.
+  function oldProgram(fromClick = false) {
+    $('#autoWarn').hidden = false;
+    Toast.show({ type: 'warn', title: 'El micro:bit tiene el programa antiguo', text: fromClick ? 'Esto necesita el programa nuevo de MakeCode.' : 'El mando y la voz funcionan; el radar, el mapa y los modos automáticos necesitan el programa nuevo.', action: { label: 'Cómo cargarlo', run: () => Help.show('old') }, duration: 9000 });
   }
   function stop() {
     pending = null;
@@ -3252,9 +3564,8 @@ const AutoUI = (() => {
         $('#tTilt').textContent = t.deg < 3 ? 'Recto (como al arrancar)' : `${fmt(t.deg)}° respecto al suelo`;
         $('#tLevel').style.transform = `translate(${clamp(t.dx * 40, -14, 14)}px, ${clamp(t.dy * 40, -14, 14)}px)`;
       }
-      $('#tEnv').textContent = `Luz ${Math.round(s.light / 2.55)} % · sonido ${Math.round(s.sound / 2.55)} % · ${s.temp} °C`;
+      $('#tEnv').textContent = `Luz ${Math.round(s.light / 2.55)} % · ${s.temp} °C`;
       $('#tLightBar').firstChild.style.width = `${s.light / 2.55}%`;
-      $('#tSoundBar').firstChild.style.width = `${s.sound / 2.55}%`;
     }
     const c = Auto.cal, v60 = c.kv * 60, w60 = c.kw * 60;
     $('#tLearn').textContent = `A velocidad 60: ${fmt(v60)} cm/s y gira ${fmt(w60)}°/s. ` +
@@ -3308,6 +3619,8 @@ const AutoUI = (() => {
   }
 
   $('#autoBtn').addEventListener('click', () => { Haptics.pulse(8); show(); });
+  $('#autoWarnHow').addEventListener('click', () => Help.show('old'));
+  Auto.on(what => { if (what === 'V') $('#autoWarn').hidden = true; });
   $('#autoBack').addEventListener('click', hide);
   $$('#modes button').forEach(b => b.addEventListener('click', () => { Haptics.pulse(10); setMode(b.dataset.mode); }));
   $('#autoStop').addEventListener('click', () => { Haptics.pulse(28); stop(); log('Parado'); });
@@ -3330,10 +3643,10 @@ const AutoUI = (() => {
   setInterval(() => { if (open) requestTiles(); }, 1000);     // para que "sin datos" aparezca aunque no llegue nada
 
   return {
-    setMode, stop, speedBy, show, hide,
+    setMode, stop, speedBy, show, hide, oldProgram,
     get isOpen() { return open; },
     connected() { if (open) ble.send('tele1'); renderModes(); requestTiles(); },
-    disconnected() { pending = null; Auto.disconnected(); renderModes(); requestTiles(); },
+    disconnected() { pending = null; $('#autoWarn').hidden = true; Auto.disconnected(); renderModes(); requestTiles(); },
   };
 })();
 

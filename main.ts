@@ -5,18 +5,27 @@
    Recibe por Bluetooth (servicio UART) los comandos de la app, uno por línea:
      avanzar, atras, izquierda, derecha, parar, vel0…vel100, bocina, luces,
      seguridad, lucesauto, modo:manual|explorar|carril|crucero|radar,
-     tele1 / tele0 (datos de los sensores) y brujula (volver a calibrarla girando).
+     tele1 / tele0 (datos de los sensores), brujula (calibrarla girando),
+     version, y para los combos de voz:
+       m<izq>,<der>   motores a medida (-100 a 100), p. ej. m60,20 = curva a la derecha
+       g<grados>,<ms> girar sobre sí mismo esos grados (con la brújula; si no, ese tiempo)
+       a<cm>,<ms>     avanzar (o retroceder si es negativo) esos cm (con el ultrasonido; si no, ese tiempo)
    Y manda a la app (una línea cada mensaje):
      F<distancia>,<rumbo>,<línea>,<motor izq>,<motor der>   ~10 veces por segundo
-     S<acel x>,<acel y>,<acel z>,<luz>,<sonido>,<temperatura>,<estado>   1 vez por segundo
-     M<modo>   cuando cambia de modo · E<suceso> (freno, choque, borde…) · listo
+     S<acel x>,<acel y>,<acel z>,<luz>,0,<temperatura>,<estado>   1 vez por segundo
+     M<modo> · E<suceso> (freno, choque, borde, hecho…) · listo · V3 (versión)
 
    ANTES DE DESCARGARLO (si no, el móvil no podrá conectar):
    rueda dentada ⚙ → Configuración del proyecto →
    «No Pairing Required: Anyone can connect via Bluetooth» → Guardar.
 
    Sin móvil: botón A = piloto automático · botón B = parar ·
-   tocar el logo = bocina · una palmada fuerte = parar el piloto automático.
+   tocar el logo = bocina.
+
+   Extensiones: bluetooth y datalogger (la de la caja negra; además le dice
+   a MakeCode que el programa es solo para micro:bit V2, que es la que tiene
+   memoria para todo esto). La de "maqueen" ya no hace falta: el coche se
+   maneja directamente (ver "El Maqueen por dentro").
 
    Pantalla: símbolo de Bluetooth = esperando al móvil · ✔ = conectado y
    parado · flecha = dirección · A = autopiloto · L = sigue la línea ·
@@ -29,7 +38,7 @@ let distanciaObstaculo = 25 // cm: el piloto automático esquiva desde aquí
 let distanciaCrucero = 20   // cm: distancia que mantiene el crucero
 
 // ---------- Estado ----------
-let modo = "manual"         // manual · explorar · carril · crucero · radar
+let modo = "manual"         // manual · explorar · carril · crucero · radar · giro · avance
 let velocidad = 60          // 0-100: la manda la app con "velNN"
 let movimiento = "parar"    // última orden manual
 let motorI = 0              // lo que hace cada motor ahora, de -100 a 100 (%)
@@ -43,7 +52,10 @@ let telemetria = false
 let saludar = false
 let avisos = ""             // mensajes pendientes de mandar a la app
 let bocinaPendiente = false
-let ultimaBocina = 0
+let objetivo = 0            // giro: grados que faltan · avance: distancia a la que parar
+let objetivoHasta = 0       // tiempo máximo (o tiempo exacto si no hay sensor)
+let objetivoSensor = false  // si se mide con la brújula / el ultrasonido
+let sentido = 1
 let pantalla = ""
 let rumbo = 0               // grados, calculado con la brújula propia (ver leerRumbo)
 let distancia = 500         // cm, ya filtrada (mediana de las 3 últimas medidas)
@@ -87,6 +99,42 @@ let atascoDistancia = 0
 let parpadeo = false
 let contador = 0
 
+// ---------- El Maqueen por dentro (sin extensión) ----------
+// Lo mismo que hace la extensión "maqueen" de DFRobot, escrito aquí para que
+// el programa ocupe poco (y quepa también en la micro:bit V1):
+//   motores: chip en el bus I2C, dirección 0x10 (registro 0 = izquierdo, 2 = derecho)
+//   ultrasonidos: disparo en P1 y eco en P2 · línea: P13 y P14 · faros: P8 y P12
+function motorDirecto(registro: number, p: number) {
+    let buf = pins.createBuffer(3)
+    buf[0] = registro
+    buf[1] = 0
+    if (p < 0) {
+        buf[1] = 1
+    }
+    buf[2] = pwm(Math.abs(p))
+    pins.i2cWriteBuffer(16, buf)
+}
+
+function ultrasonidos(): number {
+    let t = 0
+    if (pins.digitalReadPin(DigitalPin.P2) == 0) {
+        pins.digitalWritePin(DigitalPin.P1, 0)
+        pins.digitalWritePin(DigitalPin.P1, 1)
+        basic.pause(1)
+        pins.digitalWritePin(DigitalPin.P1, 0)
+        t = pins.pulseIn(DigitalPin.P2, PulseValue.High, 25000)
+    } else {
+        pins.digitalWritePin(DigitalPin.P1, 1)
+        pins.digitalWritePin(DigitalPin.P1, 0)
+        basic.pause(1)
+        t = pins.pulseIn(DigitalPin.P2, PulseValue.Low, 25000)
+    }
+    if (t <= 0) {
+        return 500
+    }
+    return Math.round(t / 58)
+}
+
 // ---------- Motores ----------
 // La app manda la velocidad de 0 a 100 y los motores van de 0 a 255.
 // Por debajo de 45 no tienen fuerza para mover el coche: 1-100 va de 45 a 255.
@@ -95,16 +143,6 @@ function pwm(p: number): number {
         return 0
     }
     return Math.round(Math.map(Math.min(p, 100), 1, 100, 45, 255))
-}
-
-function motor(m: maqueen.Motors, p: number) {
-    if (p == 0) {
-        maqueen.motorStop(m)
-    } else if (p > 0) {
-        maqueen.motorRun(m, maqueen.Dir.CW, pwm(p))
-    } else {
-        maqueen.motorRun(m, maqueen.Dir.CCW, pwm(0 - p))
-    }
 }
 
 // Pone los dos motores (de -100 a 100). Solo escribe cuando cambian,
@@ -116,10 +154,10 @@ function motores(izq: number, der: number) {
         cambioMotor = input.runningTime()
     }
     if (izq != motorI || izq == 0) {
-        motor(maqueen.Motors.M1, izq)
+        motorDirecto(0, izq)
     }
     if (der != motorD || der == 0) {
-        motor(maqueen.Motors.M2, der)
+        motorDirecto(2, der)
     }
     motorI = izq
     motorD = der
@@ -143,9 +181,25 @@ function mover(accion: string) {
     }
 }
 
+// ---------- Caja negra ----------
+// Como en los coches: guarda en la memoria de la micro:bit cada suceso del
+// viaje (segundos desde que se encendió, suceso, distancia y modo). Para
+// verlo: conecta la micro:bit al ordenador y abre MY_DATA.HTM.
+// (Se apunta en una lista y lo escribe su propio bucle: escribir en la memoria
+// tarda un poco y así nunca retrasa la conducción.)
+let cajaPendiente: string[] = []
+function cajaNegra(suceso: string) {
+    if (cajaPendiente.length < 20) {
+        cajaPendiente.push(suceso)
+    }
+}
+
 // Los mensajes a la app se guardan aquí y los manda un solo bucle,
-// así nunca se mezclan dos mensajes a medias.
+// así nunca se mezclan dos mensajes a medias. Los sucesos también van a la caja negra.
 function avisar(texto: string) {
+    if (texto.charAt(0) == "E" && texto != "Ehecho") {
+        cajaNegra(texto.substr(1, 20))
+    }
     if (conectado) {
         if (avisos.length > 200) {
             avisos = ""
@@ -179,6 +233,7 @@ function cambiarModo(nuevo: string) {
     if (modo == "radar") {
         radarEmpezado = false
     }
+    cajaNegra("modo " + modo)
     avisar("M" + modo)
 }
 
@@ -247,7 +302,7 @@ function leerRumbo() {
 // Ultrasonidos con la mediana de las 3 últimas medidas: una lectura falsa suelta
 // (un eco raro) no cuenta, pero un obstáculo de verdad aparece en la siguiente.
 function medirDistancia() {
-    let d = maqueen.Ultrasonic()
+    let d = ultrasonidos()
     let a = d
     let b = lectura1
     let c = lectura2
@@ -263,11 +318,11 @@ function detectarChoque() {
     let x = input.acceleration(Dimension.X)
     let y = input.acceleration(Dimension.Y)
     let z = input.acceleration(Dimension.Z)
-    let salto = Math.abs(x - accX) + Math.abs(y - accY) + Math.abs(z - accZ)
+    let salto = Math.max(Math.abs(x - accX), Math.max(Math.abs(y - accY), Math.abs(z - accZ)))
     accX = x
     accY = y
     accZ = z
-    if (salto > 1000 && (motorI != 0 || motorD != 0) && modo != "radar" && input.runningTime() - cambioMotor > 400) {
+    if (salto > 1500 && (motorI != 0 || motorD != 0) && modo != "radar" && modo != "giro" && input.runningTime() - cambioMotor > 400) {
         hayChoque = true
     }
 }
@@ -437,6 +492,110 @@ function radar() {
     }
 }
 
+// Girar sobre sí mismo unos grados: cuenta el giro con la brújula (si ya está
+// calibrada); si no, gira el tiempo que calculó la app. Al acabar avisa "Ehecho".
+function empezarGiro(grados: number, ms: number) {
+    cambiarModo("giro")
+    sentido = 1
+    if (grados < 0) {
+        sentido = -1
+    }
+    objetivo = Math.abs(grados)
+    objetivoSensor = brujulaCalibrada
+    radarPrevio = rumbo
+    if (objetivoSensor) {
+        objetivoHasta = input.runningTime() + ms * 3 + 1500
+    } else {
+        objetivoHasta = input.runningTime() + ms
+    }
+    motores(45 * sentido, -45 * sentido)
+}
+
+function girar() {
+    if (objetivoSensor) {
+        let d = rumbo - radarPrevio
+        if (d > 180) {
+            d += -360
+        }
+        if (d < -180) {
+            d += 360
+        }
+        radarPrevio = rumbo
+        objetivo += 0 - Math.abs(d)
+    }
+    if (objetivoSensor && objetivo <= 3 || input.runningTime() >= objetivoHasta) {
+        cambiarModo("manual")
+        avisar("Ehecho")
+    }
+}
+
+// Avanzar (o retroceder) unos cm: si ve algo delante, para cuando la distancia
+// ha cambiado esos cm (ultrasonido); si no, avanza el tiempo que calculó la app.
+function empezarAvance(cm: number, ms: number) {
+    cambiarModo("avance")
+    sentido = 1
+    if (cm < 0) {
+        sentido = -1
+    }
+    objetivoSensor = distancia < 200 && distancia - cm >= distanciaFreno && distancia - cm < 200
+    objetivo = distancia - cm
+    if (objetivoSensor) {
+        objetivoHasta = input.runningTime() + ms * 2 + 1500
+    } else {
+        objetivoHasta = input.runningTime() + ms
+    }
+    motores(velocidad * sentido, velocidad * sentido)
+}
+
+function avanzarHasta() {
+    let llegado = false
+    if (objetivoSensor) {
+        llegado = sentido > 0 && distancia <= objetivo || sentido < 0 && distancia >= objetivo
+    }
+    if (sentido > 0 && distancia < distanciaFreno) {
+        avisar("Efreno")
+        llegado = true
+    }
+    if (llegado || input.runningTime() >= objetivoHasta) {
+        cambiarModo("manual")
+        avisar("Ehecho")
+    }
+}
+
+// "m60,20": cada motor a lo que diga la app (curvas de los combos de voz).
+function motoresDe(texto: string) {
+    let coma = texto.indexOf(",")
+    if (coma > 0) {
+        let izq = parseFloat(texto.substr(0, coma))
+        let der = parseFloat(texto.substr(coma + 1, 5))
+        if (izq >= -100 && izq <= 100 && der >= -100 && der <= 100) {
+            cambiarModo("manual")
+            movimiento = "curva"
+            if (izq > 0 && der > 0) {
+                movimiento = "avanzar"
+            }
+            motores(izq, der)
+        }
+    }
+}
+
+// "g90,500" y "a50,2000": número antes y después de la coma.
+function numeroAntes(texto: string): number {
+    let coma = texto.indexOf(",")
+    if (coma < 0) {
+        return parseFloat(texto)
+    }
+    return parseFloat(texto.substr(0, coma))
+}
+
+function numeroDespues(texto: string): number {
+    let coma = texto.indexOf(",")
+    if (coma < 0) {
+        return 1000
+    }
+    return parseFloat(texto.substr(coma + 1, 6))
+}
+
 function ponerLuces(encendidas: boolean) {
     lucesOn = encendidas
 }
@@ -466,6 +625,8 @@ function dibujar(estado: string) {
         basic.showString("C")
     } else if (estado == "radar") {
         basic.showString("R")
+    } else if (estado == "curva") {
+        basic.showIcon(IconNames.Diamond)
     } else {
         basic.showIcon(IconNames.Yes)
     }
@@ -531,6 +692,22 @@ bluetooth.onUartDataReceived(serial.delimiters(Delimiters.NewLine), function () 
         centroA = 0
         centroB = 0
         cambiarModo("radar")
+    } else if (cmd == "version") {
+        avisar("V3")
+    } else if (cmd.charAt(0) == "m") {
+        motoresDe(cmd.substr(1, 12))
+    } else if (cmd.charAt(0) == "g") {
+        let grados = numeroAntes(cmd.substr(1, 12))
+        let ms = numeroDespues(cmd.substr(1, 12))
+        if (grados >= -1080 && grados <= 1080 && ms > 0 && ms <= 20000) {
+            empezarGiro(grados, ms)
+        }
+    } else if (cmd.charAt(0) == "a") {
+        let cm = numeroAntes(cmd.substr(1, 12))
+        let ms2 = numeroDespues(cmd.substr(1, 12))
+        if (cm >= -500 && cm <= 500 && ms2 > 0 && ms2 <= 60000) {
+            empezarAvance(cm, ms2)
+        }
     }
     // La app enseña esto en "Recibido": así sabes que el coche te oye.
     if (saludar) {
@@ -539,7 +716,7 @@ bluetooth.onUartDataReceived(serial.delimiters(Delimiters.NewLine), function () 
     }
 })
 
-// ---------- Sin móvil: botones, logo y palmadas ----------
+// ---------- Sin móvil: botones y logo ----------
 input.onButtonPressed(Button.A, function () {
     cambiarModo("explorar")
 })
@@ -550,20 +727,11 @@ input.onButtonPressed(Button.B, function () {
 input.onLogoEvent(TouchButtonEvent.Pressed, function () {
     bocinaPendiente = true
 })
-input.onSound(DetectedSound.Loud, function () {
-    // la propia bocina no cuenta como palmada
-    if (input.runningTime() - ultimaBocina > 1500 && (modo != "manual" || movimiento != "parar")) {
-        cambiarModo("manual")
-        mover("parar")
-        avisar("Epalmada")
-    }
-})
-
 // ---------- Bucle de control: lee los sensores y conduce (~20 veces/s) ----------
 basic.forever(function () {
     medirDistancia()
-    lineaI = maqueen.readPatrol(maqueen.Patrol.PatrolLeft)
-    lineaD = maqueen.readPatrol(maqueen.Patrol.PatrolRight)
+    lineaI = pins.digitalReadPin(DigitalPin.P13)
+    lineaD = pins.digitalReadPin(DigitalPin.P14)
     leerRumbo()
     detectarChoque()
     if (modo == "explorar") {
@@ -574,6 +742,10 @@ basic.forever(function () {
         crucero()
     } else if (modo == "radar") {
         radar()
+    } else if (modo == "giro") {
+        girar()
+    } else if (modo == "avance") {
+        avanzarHasta()
     } else {
         // modo manual: frenada de emergencia y "airbag" si está activada la seguridad
         if (seguridadOn && movimiento == "avanzar" && (distancia < distanciaFreno || hayChoque)) {
@@ -615,7 +787,7 @@ basic.forever(function () {
             if (brujulaCalibrada) {
                 estado += 8
             }
-            bluetooth.uartWriteString("S" + input.acceleration(Dimension.X) + "," + input.acceleration(Dimension.Y) + "," + input.acceleration(Dimension.Z) + "," + input.lightLevel() + "," + input.soundLevel() + "," + input.temperature() + "," + estado + "\n")
+            bluetooth.uartWriteString("S" + input.acceleration(Dimension.X) + "," + input.acceleration(Dimension.Y) + "," + input.acceleration(Dimension.Z) + "," + input.lightLevel() + ",0," + input.temperature() + "," + estado + "\n")
         }
     }
     if (avisos != "") {
@@ -634,10 +806,8 @@ basic.forever(function () {
 basic.forever(function () {
     if (bocinaPendiente) {
         bocinaPendiente = false
-        ultimaBocina = input.runningTime()
         music.playTone(988, music.beat(BeatFraction.Eighth))
         music.playTone(784, music.beat(BeatFraction.Quarter))
-        ultimaBocina = input.runningTime()
     }
     // Luces automáticas con margen (se encienden con poca luz y se apagan con
     // bastante más), así no parpadean cuando la luz está justo en el límite.
@@ -669,22 +839,41 @@ basic.forever(function () {
         derecho = parpadeo
     }
     if (izquierdo) {
-        maqueen.writeLED(maqueen.LED.LEDLeft, maqueen.LEDswitch.turnOn)
+        pins.digitalWritePin(DigitalPin.P8, 1)
     } else {
-        maqueen.writeLED(maqueen.LED.LEDLeft, maqueen.LEDswitch.turnOff)
+        pins.digitalWritePin(DigitalPin.P8, 0)
     }
     if (derecho) {
-        maqueen.writeLED(maqueen.LED.LEDRight, maqueen.LEDswitch.turnOn)
+        pins.digitalWritePin(DigitalPin.P12, 1)
     } else {
-        maqueen.writeLED(maqueen.LED.LEDRight, maqueen.LEDswitch.turnOff)
+        pins.digitalWritePin(DigitalPin.P12, 0)
     }
     basic.pause(300)
+})
+
+// ---------- Caja negra: escribe los sucesos pendientes ----------
+basic.forever(function () {
+    if (cajaPendiente.length > 0) {
+        let suceso = cajaPendiente.shift()
+        datalogger.log(datalogger.createCV("suceso", suceso), datalogger.createCV("distancia", distancia), datalogger.createCV("modo", modo))
+    }
+    basic.pause(200)
 })
 
 // ---------- Pantalla: dibuja el estado solo cuando cambia ----------
 basic.forever(function () {
     let estado = modo
-    if (modo == "manual") {
+    if (modo == "giro") {
+        estado = "derecha"
+        if (sentido < 0) {
+            estado = "izquierda"
+        }
+    } else if (modo == "avance") {
+        estado = "avanzar"
+        if (sentido < 0) {
+            estado = "atras"
+        }
+    } else if (modo == "manual") {
         estado = movimiento
         if (!(conectado)) {
             estado = "esperando"
@@ -699,5 +888,10 @@ basic.forever(function () {
 
 // ---------- Al iniciar ----------
 bluetooth.startUartService()
-input.setSoundThreshold(SoundThreshold.Loud, 200)
-maqueen.motorStop(maqueen.Motors.All)
+datalogger.includeTimestamp(FlashLogTimeStampFormat.Seconds)
+datalogger.setColumnTitles("suceso", "distancia", "modo")
+datalogger.onLogFull(function () {
+    datalogger.deleteLog(datalogger.DeleteType.Fast)
+})
+motorDirecto(0, 0)
+motorDirecto(2, 0)

@@ -85,6 +85,10 @@ Cada comando es texto UTF-8 **terminado en salto de línea `\n`**.
 | `tele1` / `tele0` | Empieza / deja de mandar los datos de los sensores (al abrir y cerrar el Autopiloto) |
 | `lucesauto` | Luces automáticas según la luz ambiente |
 | `brujula` | Recalibra la brújula girando unas vueltas |
+| `version` | El programa nuevo contesta `V3` (así la app sabe si la micro:bit tiene el programa antiguo) |
+| `m<izq>,<der>` | Combos de voz: cada motor de −100 a 100 (p. ej. `m60,21` = curva a la derecha avanzando) |
+| `g<grados>,<ms>` | Combos de voz: girar sobre sí mismo esos grados (con la brújula; si no está calibrada, ese tiempo) |
+| `a<cm>,<ms>` | Combos de voz: avanzar o retroceder esos cm (con el ultrasonido si ve algo delante; si no, ese tiempo) |
 
 Cualquier orden del mando (`avanzar`, `parar`…) **desactiva el piloto automático**, como pisar el freno en un coche de verdad.
 
@@ -93,9 +97,10 @@ Lo que manda el micro:bit a la app (una línea cada mensaje):
 | Mensaje | Qué es |
 |---|---|
 | `F<distancia>,<rumbo>,<línea>,<motor izq>,<motor der>` | ~10 veces/s: cm, grados, sensores de línea (2 = izq. en negro, 1 = der.), motores de −100 a 100 % |
-| `S<ax>,<ay>,<az>,<luz>,<sonido>,<temperatura>,<estado>` | 1 vez/s: acelerómetro (mg), luz y sonido (0–255), °C y estado (1 luces, 2 seguridad, 4 luces auto, 8 brújula calibrada) |
+| `S<ax>,<ay>,<az>,<luz>,0,<temperatura>,<estado>` | 1 vez/s: acelerómetro (mg), luz (0–255), °C y estado (1 luces, 2 seguridad, 4 luces auto, 8 brújula calibrada) |
 | `M<modo>` | Cambio de modo |
-| `E<suceso>` | `freno`, `choque`, `obstaculo`, `borde`, `atasco`, `palmada`, `radar`, `brujula_ok`, `luces1`/`luces0` |
+| `E<suceso>` | `freno`, `choque`, `obstaculo`, `borde`, `atasco`, `radar`, `brujula_ok`, `luces1`/`luces0`, `hecho` (acabó un giro o avance de un combo) |
+| `V3` | Versión del programa (respuesta a `version`) |
 | `listo` | Respuesta al primer comando tras conectar |
 
 Notas para cuadrarlo con MakeCode:
@@ -105,16 +110,17 @@ Notas para cuadrarlo con MakeCode:
 
 ### Programa del micro:bit (MakeCode)
 
-El programa completo está en [`main.ts`](main.ts) y el proyecto en [`pxt.json`](pxt.json) (extensiones **bluetooth** y **maqueen**, y el ajuste **No Pairing Required** ya puesto).
+El programa completo está en [`main.ts`](main.ts) y el proyecto en [`pxt.json`](pxt.json). Usa dos extensiones oficiales de MakeCode: **bluetooth** y **datalogger** (la caja negra). La de *maqueen* ya **no hace falta**: el programa mueve los motores y lee los sensores directamente (es lo mismo que hace esa extensión por dentro).
 
-**Forma 1 — importarlo (ya trae el ajuste de emparejamiento):** en [makecode.microbit.org](https://makecode.microbit.org) → **Importar** → **Importar URL** → pega `https://github.com/losbellamy4-dev/proyecto-bachillerato-robot-maquen` → **Ir**.
+> **Importante:** es solo para **micro:bit V2**. Con todo lo que hace no cabe en la V1 antigua. La extensión *datalogger* solo existe en la V2, así que al añadirla MakeCode deja de intentar compilarlo para la V1 (si no, sale «programa demasiado grande» y **no se carga**: la micro:bit se queda con el programa anterior y en la app solo funciona lo básico). La app lo detecta y avisa: «Tu micro:bit tiene el programa ANTIGUO».
 
-**Forma 2 — copiar y pegar:**
-1. Proyecto nuevo → **Extensiones**: añade **bluetooth** y **maqueen** (si pregunta por quitar *radio*, acepta).
-2. Rueda dentada ⚙ → **Configuración del proyecto** → marca **«No Pairing Required: Anyone can connect via Bluetooth»** → **Guardar**. *(Sin esto el micro:bit ignora al móvil: es el fallo más común.)*
-3. Cambia a **JavaScript**, borra todo, pega el contenido de `main.ts` y vuelve a **Bloques** si quieres verlo en bloques.
+**Forma 1 — importarlo (ya trae todo puesto):** en [makecode.microbit.org](https://makecode.microbit.org) → **Importar** → **Importar URL** → pega `https://github.com/losbellamy4-dev/proyecto-bachillerato-robot-maquen` → **Ir** → **Descargar**.
 
-Después: **Descargar** al micro:bit (con el cable USB). Al encenderlo debe salir el **símbolo de Bluetooth**.
+**Forma 2 — en tu proyecto (copiar y pegar):**
+1. **Extensiones**: añade **bluetooth** y **datalogger** (si pregunta por quitar *radio*, acepta). Puedes quitar la de *maqueen*.
+2. Rueda dentada ⚙ → **Configuración del proyecto** → **«No se requiere vincular» (No Pairing Required)** → Guardar.
+3. Cambia a **JavaScript**, borra todo y pega el contenido de `main.ts`. No debe quedar ningún error en rojo.
+4. **Descargar** al micro:bit. Al encenderlo sale el **símbolo de Bluetooth**; al conectar, la app recibe `listo` y `V3`.
 
 Qué hace:
 - Cada comando se procesa al instante; lo lento (pantalla, bocina, sensores) va en bucles aparte, para que un `parar` nunca espere.
@@ -122,11 +128,12 @@ Qué hace:
 - Si se corta el Bluetooth, el coche **se para** y todo vuelve a OFF (como la app al reconectar).
 - **Seguridad** ON: frena si hay algo a menos de 15 cm o si detecta un choque (acelerómetro).
 - **Modos automáticos**: piloto automático, seguir línea, crucero adaptativo y radar 360° (ver [sección 7](#7-autopiloto-sensores-mapa-y-voz)). Los decide el propio micro:bit, así que no dependen del retraso del Bluetooth; si la conexión se corta, el coche se para por seguridad.
-- **Sin móvil**: botón **A** = piloto automático · botón **B** = parar · tocar el **logo** = bocina · una **palmada** fuerte = parar el piloto automático.
+- **Sin móvil**: botón **A** = piloto automático · botón **B** = parar · tocar el **logo** = bocina.
+- **Caja negra**: cada suceso (frenadas, choques, obstáculos, cambios de modo…) se guarda en la micro:bit con su hora. Para verlo, conéctala al ordenador y abre `MY_DATA.HTM`.
 - **Faros e intermitentes**: con *Luces* ON se encienden los dos; si no, al girar parpadea el del lado del giro.
 - Pantalla: símbolo de Bluetooth = esperando al móvil · ✔ = conectado y parado · flecha = dirección · **A** autopiloto · **L** línea · **C** crucero · **R** radar.
 
-Es para el **Maqueen Lite** con **micro:bit V2** (extensión `maqueen` de DFRobot). Usa el micrófono y el logo táctil, que solo tiene la V2, y no cabe en la V1 con el Bluetooth: por eso `pxt.json` lo marca como «solo V2». Si al pegarlo a mano MakeCode dice que el programa es demasiado grande, impórtalo con la *Forma 1*.
+Es para el **Maqueen Lite** (motores por I2C en la dirección 0x10, ultrasonidos en P1/P2, línea en P13/P14, faros en P8/P12) con **micro:bit V2**.
 
 ---
 
@@ -153,7 +160,8 @@ Para no depender de esto, la app pide las dos características y **elige por sus
 | «El micro:bit no deja conectar» | Casi siempre es el emparejamiento: en MakeCode, *Configuración del proyecto* → **No Pairing Required** → vuelve a descargar. Y en el móvil, Ajustes → Bluetooth → «olvida» el micro:bit si lo emparejaste antes. |
 | «El micro:bit no tiene el Bluetooth UART» | Su programa no inicia el servicio UART: descárgale el programa de `main.ts`. |
 | «Conectado, pero el micro:bit no contesta» | Tiene un programa antiguo o distinto: el de este repositorio contesta `listo` al conectar. |
-| MakeCode: «programa demasiado grande» | Es por la micro:bit V1 antigua. Impórtalo con *Importar URL* (forma 1), que lo marca como solo V2. |
+| MakeCode: «programa demasiado grande» | Falta la extensión **datalogger** (es la que le dice a MakeCode que es solo para V2). Añádela o impórtalo con *Importar URL*. |
+| «Tu micro:bit tiene el programa ANTIGUO» / el radar y los modos no hacen nada | El programa nuevo no llegó a cargarse. Vuelve a hacer la *Forma 1* o la *Forma 2* (sin errores en rojo) y **Descargar**. |
 | El mapa gira raro o se deforma | Haz un **Radar 360°** o pulsa *Calibrar* en la brújula: el coche gira, mide el desvío de los imanes de los motores y lo resta. Aleja el coche de hierros y altavoces. |
 | Conecta pero el coche no se mueve | Velocidad a 0, pilas bajas o interruptor del Maqueen apagado. Si usas otro programa, que lea hasta el salto de línea (`Delimiters.NewLine`) y que los comandos coincidan exactamente. |
 
@@ -178,10 +186,17 @@ Medidas de seguridad incluidas: soltar = `parar`, botón PARAR siempre activo, `
 
 Botón del radar (arriba, en verde) → pantalla **Autopiloto**:
 
-- **Sensores en directo**: distancia, giro, velocidad estimada y recorrido, sensores de línea, motores, inclinación, luz, sonido y temperatura (unas 10 lecturas por segundo).
+- **Sensores en directo**: distancia, giro, velocidad estimada y recorrido, sensores de línea, motores, inclinación, luz y temperatura (unas 10 lecturas por segundo).
 - **Modos**: *Manual* · *Piloto automático* (avanza, frena suave al acercarse y esquiva obstáculos, bordes de mesa y líneas negras; si choca o se atasca, marcha atrás y busca hueco) · *Seguir línea* (pon el coche encima de una línea negra: la sigue y frena si hay algo delante) · *Crucero* (va a la velocidad elegida y se queda a 20 cm de lo que tenga delante) · *Radar 360°*.
 - **Mapa** de lo que ve el coche, con su recorrido. Se puede mover, ampliar, borrar y guardar como imagen.
-- **Órdenes de voz** con el micrófono del móvil (Chrome): «adelante», «atrás», «izquierda», «derecha», «para», «piloto automático», «sigue la línea», «crucero», «radar», «luces», «pita», «más rápido», «más despacio». Los movimientos por voz duran un momento y paran solos.
+- **Órdenes de voz con combos** (micrófono del móvil, Chrome) **o escritas**, y la app contesta en voz alta lo que va a hacer:
+  - Con tiempo o distancia: «adelante 10 segundos», «atrás medio segundo», «avanza 50 centímetros», «avanza un metro».
+  - Curvas: «adelante derecha durante 10 segundos» → *«Voy a girar a la derecha durante 10 segundos avanzando»*; «atrás izquierda 3 segundos».
+  - Giros por grados: «gira a la derecha 90 grados», «gira a la izquierda noventa grados», «media vuelta», «da dos vueltas».
+  - Encadenadas: «adelante 2 segundos y luego gira a la derecha», «avanza 40 centímetros, media vuelta y luego adelante 1 segundo», «3 veces adelante 1 segundo».
+  - Figuras: «haz un cuadrado», «haz un triángulo», «haz un círculo», «haz un ocho», «zigzag», «baila».
+  - Modos y extras: «piloto automático», «sigue la línea», «crucero», «radar», «luces», «pita», «más rápido», «más despacio», «adelante rápido 3 segundos».
+  - «para» (o PARAR, o tocar el mando) corta el combo al momento. Los giros por grados se miden con la brújula y los centímetros con el ultrasonido; si no se puede, se calculan con lo que el coche ha aprendido de su propia velocidad.
 - **Mando rápido** abajo y **PARAR** siempre a mano.
 
 Empieza siempre con un **Radar 360°**: calibra la brújula (la primera vez gira 6 s más) y dibuja la habitación.
