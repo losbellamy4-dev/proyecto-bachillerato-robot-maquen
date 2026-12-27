@@ -1,6 +1,6 @@
 /* =====================================================================
    SEGURIDAD VIAL CON MICRO:BIT — programa del coche (Maqueen + micro:bit v2)
-   © 2026 Adrián Bellamy Encinas · PolyForm Noncommercial 1.0.0
+   © 2026 Bellamy Center · PolyForm Noncommercial 1.0.0
 
    Recibe por Bluetooth (servicio UART) los comandos de la app, uno por línea:
      avanzar, atras, izquierda, derecha, parar, vel0…vel100, bocina, luces,

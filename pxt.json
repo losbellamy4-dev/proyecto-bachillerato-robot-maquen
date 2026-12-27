@@ -1,7 +1,7 @@
 {
     "name": "seguridad-vial-coche",
     "version": "3.0.0",
-    "description": "Programa del coche Maqueen + micro:bit V2 para la app Seguridad Vial: mando, combos de voz, piloto automático, seguir línea, crucero, radar 360°, caja negra y telemetría por Bluetooth. © 2026 Adrián Bellamy Encinas · PolyForm Noncommercial 1.0.0",
+    "description": "Programa del coche Maqueen + micro:bit V2 para la app Seguridad Vial: mando, combos de voz, piloto automático, seguir línea, crucero, radar 360°, caja negra y telemetría por Bluetooth. © 2026 Bellamy Center · PolyForm Noncommercial 1.0.0",
     "dependencies": {
         "core": "*",
         "bluetooth": "*",
