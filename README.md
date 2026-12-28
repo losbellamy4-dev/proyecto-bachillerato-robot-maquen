@@ -235,7 +235,7 @@ Un editor para crear páginas web con HTML, CSS y JavaScript que funciona entero
 
 ## 9. Autoría y licencia
 
-© 2026 **Adrián Bellamy Encinas** · contacto: [losbellamy4@gmail.com](mailto:losbellamy4@gmail.com)
+© 2026 **Bellamy Center** · [bellamy-center.vercel.app](https://bellamy-center.vercel.app)
 
 Este proyecto es **código fuente disponible** con la licencia [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) (texto completo en [`LICENSE`](LICENSE)). En resumen, y sin sustituir a la licencia:
 
